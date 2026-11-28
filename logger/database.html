@@ -243,8 +243,10 @@ const SECTIONS = [
    name:r=>(r.depth_m!=null?(+r.depth_m).toFixed(2)+' m':'station'), list:[['run_id','Run','ref:runs'],['depth_m','Depth m','num'],['inclination','Inclination °','num'],['azimuth','Azimuth °','num'],['temp','Temp °C','num']]},
   {id:'depth_readings', title:'Depth readings', blocked:'No login can read these: only the office’s own scripts (service key) have access.'},
   {group:'Probes'},
-  {id:'devices', title:'Devices', desc:'Registered probes.', table:'devices', cols:'id,org_id,serial,chip_id,label,created_at,auth_user_id', order:'serial.asc',
-   name:r=>r.serial, list:[['serial','Serial','mono'],['label','Label'],['org_id','Organization','ref:organizations'],['created_at','Registered','date']]},
+  {id:'devices', title:'Devices', desc:'Registered probes, with their current specs from device_info.json (history under Device info).', table:'devices',
+   cols:'id,org_id,serial,chip_id,label,battery_capacity_mah,height_mm,diameter_mm,pcb_rev,device_info_id,device_info_at,created_at,auth_user_id',
+   colsOld:'id,org_id,serial,chip_id,label,created_at,auth_user_id', order:'serial.asc',
+   name:r=>r.serial, list:[['serial','Serial','mono'],['label','Label'],['org_id','Organization','ref:organizations'],['battery_capacity_mah','Battery mAh','num'],['height_mm','Length mm','num'],['diameter_mm','Diameter mm','num'],['created_at','Registered','date']]},
   {id:'device_status', title:'Device status', desc:'The latest report from each probe.', table:'device_status',
    cols:'tool,at,battery_v,free_kb,unsent,runs_total,uptime_s,ssid,ip,clock_source,recording,firmware,stale', order:'tool.asc', key:r=>r.tool,
    name:r=>r.tool, list:[['tool','Probe','mono'],['at','Last report','date'],['battery_v','Battery V','num'],['firmware','Firmware','mono'],['stale','State','stale']]},
@@ -420,7 +422,7 @@ function render(){
 }
 
 /* ---------- the record panel ---------- */
-const LINKS = {org_id:'organizations', project_id:'projects', bore_id:'bores', run_id:'runs', source_run_id:'runs', device_id:'devices'};
+const LINKS = {org_id:'organizations', project_id:'projects', bore_id:'bores', run_id:'runs', source_run_id:'runs', device_id:'devices', device_info_id:'device_infos'};
 function valueHtml(k, v){
   if(v == null || v === '') return '<span class="null">empty</span>';
   if(LINKS[k] && data[LINKS[k]] && data[LINKS[k]].rows.some(x => String(x.id) === String(v)))
