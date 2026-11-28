@@ -284,7 +284,7 @@
   .st.queued{color:#ffd479;background:#3a2f16;border-color:#5c4a1f}
   .st.up{color:#a3e635;background:#1f2e16;border-color:#3c5a22}
   #btnSelfTest[hidden],#btnPoseCheck[hidden]{display:none!important}
-  #dbBlock[hidden],#autoRunsTog[hidden]{display:none!important}
+  #dbBlock[hidden],#autoRunsTog[hidden],#btnFitSync[hidden],#fitSyncMsg[hidden]{display:none!important}
   .st.now{color:#7fd4ff;background:#132a38;border-color:#2c6a8a;position:relative;padding-left:16px}
   .st.now::before{content:"";position:absolute;left:6px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#7fd4ff;animation:upPulse 1s ease-in-out infinite}
   @keyframes upPulse{0%,100%{opacity:1}50%{opacity:.25}}
@@ -481,9 +481,6 @@
   .calrow{display:grid;grid-template-columns:150px minmax(200px,1fr) 70px 130px 280px;gap:8px;align-items:center;
     padding:7px 10px;border-bottom:1px solid #172029;font-family:var(--mono);font-size:11.5px}
   .calrow .cst{font-size:10.5px;white-space:nowrap} .calrow .cst.db{color:#7bd88f} .calrow .cst.up{color:var(--link)} .calrow .cst.err{color:#ff8080} .calrow .cst.wait{color:var(--dim)}
-  .fitrow{display:grid;grid-template-columns:40px minmax(140px,1fr) 80px 150px 170px;gap:8px;align-items:center;padding:6px 10px;font-family:var(--mono);font-size:11.5px;border-bottom:1px solid #172029;min-width:590px}
-  .fitrow.head{background:#131a21;color:var(--dim);font-size:10px;letter-spacing:.1em;text-transform:uppercase}
-  .fitrow .cst{font-size:10.5px} .fitrow .cst.db{color:#7bd88f} .fitrow .cst.up{color:var(--link)} .fitrow .cst.err{color:#ff8080} .fitrow .cst.wait{color:var(--dim)}
   .calrow.head{background:#131a21;color:var(--dim);font-size:10px;letter-spacing:.1em;text-transform:uppercase}
   .calrow .btns{display:flex;gap:5px;justify-content:flex-end}
   .calrow button{padding:4px 8px;font-size:9.5px;letter-spacing:.08em}
@@ -555,6 +552,9 @@
   .listrow{display:grid;grid-template-columns:34px 170px minmax(140px,1fr) 80px 64px minmax(150px,1.2fr);gap:8px;
     align-items:center;padding:7px 10px;border-bottom:1px solid #172029;font-family:var(--mono);font-size:11.5px;
     font-variant-numeric:tabular-nums}
+  .listrow.meas{grid-template-columns:112px minmax(90px,1fr) 62px 52px 70px 34px;gap:6px;padding:6px 8px}
+  .listrow.fit{grid-template-columns:34px 170px minmax(110px,1fr) 70px 56px minmax(150px,1.2fr) 140px 170px;min-width:960px}
+  .listrow .cst{font-size:10.5px} .listrow .cst.db{color:#7bd88f} .listrow .cst.up{color:var(--link)} .listrow .cst.err{color:#ff8080} .listrow .cst.wait{color:var(--dim)}
   .listrow.head{background:#131a21;color:var(--dim);font-size:10px;letter-spacing:.1em;text-transform:uppercase}
   .listrow .nogps{color:#6b7b88;font-style:italic}
   .runform{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:9px}
@@ -1043,20 +1043,16 @@
     </div>
   </section>
 
-  <section class="mem" id="fitSyncBlock" hidden>
-    <div class="memhead"><div class="lbl">Field fits in the office database</div>
-      <div class="membtns"><button id="btnFitSync" title="Fit every calibration run again; fits already in the database are skipped">Fit and upload again</button></div></div>
-    <div class="ctlhint" style="margin-top:6px">Each calibration run on the probe is fitted here (hard and soft iron, as the survey viewer does it) and the
-      fit goes into the office database by itself when there is internet, with the run's raw readings. The runs stay on the probe.
-      A run too short to fit is stored as raw readings only; hover over it for the reason.</div>
-    <div class="sesswrap" id="fitSyncRows"></div>
-    <div class="dbmsg" id="fitSyncMsg"></div>
-  </section>
 
     <section class="mem" id="calRuns">
-    <div class="memhead"><div class="lbl">Recorded calibration runs</div></div>
-    <div class="ctlhint" style="margin-top:6px">Every calibration run on the probe, newest first (Record calibration here, or Record a calibration session in Device Calibration). View only: reading, saving and erasing are in Data Management.</div>
+    <div class="memhead"><div class="lbl">Calibration runs</div>
+      <div class="membtns"><button id="btnFitSync" hidden title="Fit every calibration run again; fits already in the database are skipped">Fit and upload again</button></div></div>
+    <div class="ctlhint" style="margin-top:6px">Every calibration run on the probe, newest first (Record calibration here, or Record a calibration session in Device Calibration).
+      <span id="fitSyncHint" hidden>Each run is fitted here (hard and soft iron, as the survey viewer does it) and the fit goes into the office database by itself
+      when there is internet, with the run's raw readings. A run too short to fit is stored as raw readings only; hover over it for the reason.</span>
+      The runs stay on the probe: reading, saving and erasing are in Data Management.</div>
     <div class="sesswrap" id="calRunsRows"><div class="sessempty">Connect to a probe to see its runs.</div></div>
+    <div class="dbmsg" id="fitSyncMsg" hidden></div>
   </section>
   </div>
 
@@ -2718,36 +2714,82 @@ function fmtDur(sec){
    data: reading, saving, uploading and erasing are in Data Management. */
 function renderKindList(boxId, kind){
   const box = el(boxId); if(!box) return;
-  const rows = sessionsList.filter(s => (s.kind ? 1 : 0) === kind).sort((a,b) => (b.epoch||0) - (a.epoch||0));
+  const rows = sessionsList.filter(s => (s.kind ? 1 : 0) === kind).sort(newestFirst);
   if(!rows.length){
     box.innerHTML = '<div class="sessempty">'+(chCtrl ? (kind ? 'No calibration runs on the probe.' : 'No measurement runs on the probe.')
                                                       : 'Connect to a probe to see its runs.')+'</div>';
     return;
   }
+  const fit = kind === 1 && fitOn();       // calibration runs: their fit and office database state in the same row
+  const meas = kind === 0;                 // measurement runs: Max depth, and GPS yes / no (the position on hover)
+  const cls = 'listrow'+(fit ? ' fit' : '')+(meas ? ' meas' : '');
   const frag = document.createDocumentFragment();
-  const h = document.createElement('div'); h.className = 'listrow head';
-  h.innerHTML = '<span>#</span><span>Started</span><span>Note</span><span>Records</span><span>Length</span><span>Location</span>';
+  const h = document.createElement('div'); h.className = cls+' head';
+  h.innerHTML = (meas ? '' : '<span>#</span>')+'<span>Started</span><span>Note</span><span>Records</span><span>Length</span>'+(meas ? '<span>Max depth</span><span>GPS</span>' : '<span>Location</span>')+(fit ? '<span>Fit</span><span>Office database</span>' : '');
   frag.appendChild(h);
   for(const s of rows){
     const hz = s.sampleMs ? 1000/s.sampleMs : 0, d = document.createElement('div');
-    d.className = 'listrow';
-    d.innerHTML = '<span></span><span></span><span></span><span></span><span></span><span></span>';
+    d.className = cls;
+    if(meas){                              // Started · Note · Records · Length · Max depth · GPS
+      d.innerHTML = '<span></span><span></span><span></span><span></span><span></span><span></span>';
+      shortWhen(s, d.children[0]);
+      d.children[1].textContent = s.note || '—'; d.children[1].title = 'Run '+(s.seq+1)+(s.note ? ': '+s.note : '');
+      d.children[2].textContent = s.count.toLocaleString();
+      d.children[3].textContent = fmtDur(hz ? s.count/hz : 0);
+      depthGpsCells(s, d.children[4], d.children[5]);
+      frag.appendChild(d);
+      continue;
+    }
+    d.innerHTML = '<span></span><span></span><span></span><span></span><span></span><span></span>'+(fit ? '<span></span><span class="cst"></span>' : '');
     d.children[0].textContent = s.seq+1;
     d.children[1].textContent = s.epoch ? new Date(s.epoch*1000).toLocaleString() : 'no clock';
     d.children[2].textContent = s.note || '—';
     d.children[3].textContent = s.count.toLocaleString();
     d.children[4].textContent = fmtDur(hz ? s.count/hz : 0);
-    d.children[5].textContent = s.gps ? s.lat.toFixed(5)+', '+s.lon.toFixed(5)+' ±'+s.acc+'m' : 'no GPS';
-    if(!s.gps) d.children[5].className = 'nogps';
+    {
+      d.children[5].textContent = s.gps ? s.lat.toFixed(5)+', '+s.lon.toFixed(5)+' ±'+s.acc+'m' : 'no GPS';
+      if(!s.gps) d.children[5].className = 'nogps';
+    }
+    if(fit && s.count) fitCells(s, d.children[6], d.children[7]);
+    else if(fit){ d.children[6].textContent = '—'; d.children[7].textContent = 'empty run'; d.children[7].className = 'cst wait'; }
     frag.appendChild(d);
   }
   box.replaceChildren(frag);
 }
+// the start of a run, short ("Nov 6, 11:15 AM"); the full date and time on hover
+function shortWhen(s, cell){
+  if(!s.epoch){ cell.textContent = 'no clock'; return; }
+  const t = new Date(s.epoch*1000);
+  cell.textContent = t.toLocaleString(undefined, {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+  cell.title = t.toLocaleString();
+}
+// newest first: by start time, then by the probe's run number
+function newestFirst(a, b){ return (b.epoch||0) - (a.epoch||0) || (b.seq||0) - (a.seq||0); }
+// Max depth (runs kept on this device) and GPS yes / no, the position on hover
+function depthGpsCells(s, c, g){
+  const m = window.localIndex && localIndex.get(runKey(s));
+  if(m && m.maxDepthFt != null){ c.textContent = m.maxDepthFt.toFixed(1)+' ft'; c.title = 'Deepest point, below where the run started (from the pressure)'; }
+  else { c.textContent = '—'; c.className = 'nogps'; c.title = m ? (m.depthChecked ? 'Too short to tell, or no pressure readings' : 'Working it out…') : 'Read the run to see its depth (Data Management)'; if(m) maxDepthSoon(m); }
+  g.textContent = s.gps ? 'yes' : 'no';
+  g.title = s.gps ? s.lat.toFixed(6)+', '+s.lon.toFixed(6)+'  ±'+s.acc+' m' : 'No GPS position for this run';
+  if(!s.gps) g.className = 'nogps';
+}
+// a run kept on this device before Max depth existed: work it out once from its stored bytes
+const maxDepthBusy = new Set();
+function maxDepthSoon(m){
+  if(maxDepthBusy.has(m.key) || m.maxDepthFt === null && m.depthChecked) return;
+  maxDepthBusy.add(m.key);
+  setTimeout(async () => {
+    try{ const b = await ldbGetBytes(m.key); m.maxDepthFt = b ? runMaxDepthFt(b) : null; m.depthChecked = true; await ldbPutMeta(m); }
+    catch(e){ m.depthChecked = true; }
+    maxDepthBusy.delete(m.key); renderKindList('boreRunsRows', 0); if(typeof QCV !== 'undefined') QCV.renderList();
+  }, 50);
+}
 function renderSessions(){
   if(typeof QCV!=='undefined') QCV.refresh();
-  if(typeof renderFitSync==='function' && window.localIndex){ renderFitSync(); if(INBOX && onProbe && !fitBusy) fitSyncSoon(); if(INBOX && onProbe && !runBusy) runSyncSoon(); }
+  if(typeof renderFitSync==='function' && window.localIndex){ if(INBOX && onProbe && !fitBusy) fitSyncSoon(); if(INBOX && onProbe && !runBusy) runSyncSoon(); }
   renderKindList('boreRunsRows', 0);
-  renderKindList('calRunsRows', 1);
+  if(typeof renderFitSync==='function') renderFitSync(); else renderKindList('calRunsRows', 1);
   // one row of either list; i is the run's place in sessionsList (Read uses it)
   const rowOf = (s, i, cal) => {
     const hz=s.sampleMs?1000/s.sampleMs:0, d=document.createElement('div'), key=runKey(s);
@@ -6880,6 +6922,16 @@ const movavg=(a,n)=>{const o=new Float64Array(a.length),h=n>>1;let s=0,c=0;for(l
  const j=i-n;if(j>=0&&isFinite(a[j])){s-=a[j];c--}const k=i-h;if(k>=0&&k<a.length)o[k]=c?s/c:NaN}return o};
 const median=a=>{const b=Array.from(a).filter(isFinite).sort((x,y)=>x-y);return b.length?b[b.length>>1]:NaN};
 const pct=(a,q)=>{const b=Array.from(a).filter(isFinite).sort((x,y)=>x-y);return b.length?b[Math.min(b.length-1,Math.floor(q*b.length))]:NaN};
+// the deepest point of a run, ft below where it started: pressure over the first readings, smoothed
+// the same way the QC finds how far the probe went down (analyze: A.td). null: too short or no pressure.
+function runMaxDepthFt(buf){
+  const d=decode(buf),n=d.n; if(n<100) return null;
+  const kpa=Array.from(d.p,x=>x===-1?NaN:x/100), patm=pct(kpa.slice(0,200),.2); if(!isFinite(patm)) return null;
+  const tv=movavg(kpa.map(x=>(x-patm)/9.80665*3.28084),131); let td=-Infinity;
+  for(let k=0;k<n;k++) if(tv[k]>td) td=tv[k];
+  return isFinite(td) ? Math.max(0, td) : null;
+}
+window.runMaxDepthFt = runMaxDepthFt;      // the run lists (outside the QC) use it too
 const bands=(ds,step)=>{const s=ds.slice().sort((a,b)=>a-b),out=[];for(const d of s){const l=out[out.length-1];if(l&&d-l[1]<=step)l[1]=d;else out.push([d,d])}
  return out.map(([a,b])=>({from:a,to:b+step}))};
 const bandTxt=b=>b.slice(0,3).map(x=>x.from+'–'+x.to+' ft').join(', ')+(b.length>3?' and '+(b.length-3)+' more':'');
@@ -7260,22 +7312,20 @@ function showRaw(r, buf){
 }
 function renderList(){
   const box = $('qcRunsRows'); if(!box) return;
-  const rows = runsList().filter(x => x.kind==='measurement').sort((a,b) => (b.epoch||0) - (a.epoch||0));
+  const rows = runsList().filter(x => x.kind==='measurement').sort((a,b) => newestFirst(a.sess||a, b.sess||b));
   if(!rows.length){ box.innerHTML = '<div class="sessempty">'+(chCtrl ? 'No measurement runs on the probe.' : 'Connect to a probe, or read a run once, to review it here.')+'</div>'; return; }
   const frag = document.createDocumentFragment();
-  const h = document.createElement('div'); h.className = 'listrow head';
-  h.innerHTML = '<span>#</span><span>Started</span><span>Note</span><span>Records</span><span>Length</span><span>Location</span>'; frag.appendChild(h);
+  const h = document.createElement('div'); h.className = 'listrow meas head';
+  h.innerHTML = '<span>Started</span><span>Note</span><span>Records</span><span>Length</span><span>Max depth</span><span>GPS</span>'; frag.appendChild(h);
   for(const x of rows){
     const s = x.sess, hz = s.sampleMs ? 1000/s.sampleMs : 0, d = document.createElement('div'), key = x.key;
-    d.className = 'listrow pick' + (key===sel ? ' on' : ''); d.tabIndex = 0; d.title = localIndex.has(key) ? 'kept on this device' : 'on the probe (read when chosen)';
+    d.className = 'listrow meas pick' + (key===sel ? ' on' : ''); d.tabIndex = 0; d.title = localIndex.has(key) ? 'kept on this device' : 'on the probe (read when chosen)';
     d.innerHTML = '<span></span><span></span><span></span><span></span><span></span><span></span>';
-    d.children[0].textContent = s.seq+1;
-    d.children[1].textContent = s.epoch ? new Date(s.epoch*1000).toLocaleString() : 'no clock';
-    d.children[2].textContent = s.note || '—';
-    d.children[3].textContent = s.count.toLocaleString();
-    d.children[4].textContent = fmtDur(hz ? s.count/hz : 0);
-    d.children[5].textContent = s.gps ? s.lat.toFixed(5)+', '+s.lon.toFixed(5)+' ±'+s.acc+'m' : 'no GPS';
-    if(!s.gps) d.children[5].className = 'nogps';
+    shortWhen(s, d.children[0]);
+    d.children[1].textContent = s.note || '—';
+    d.children[2].textContent = s.count.toLocaleString();
+    d.children[3].textContent = fmtDur(hz ? s.count/hz : 0);
+    depthGpsCells(s, d.children[4], d.children[5]);
     d.onclick = () => open(key);
     d.onkeydown = e => { if(e.key==='Enter' || e.key===' '){ e.preventDefault(); open(key); } };
     frag.appendChild(d);
@@ -7464,6 +7514,7 @@ async function keepRun(s){
               kind:s.kind, lat:s.lat, lon:s.lon, acc:s.acc, gps:s.gps, note:s.note||''},
     calibration: CAL ? {device_id:CAL.id ?? null, cal_version:CAL.ver ?? null, cal_date:CAL.date || null} : null,
     bytes: total, sha256: sha, keptAt: new Date().toISOString(),
+    maxDepthFt: s.kind ? null : (() => { try{ return runMaxDepthFt(bytes.buffer); }catch(e){ return null; } })(),
     fileSaved: null, queued: null, uploaded: null, lastError: null,
   };
   try{
@@ -8185,28 +8236,19 @@ async function fitSync(force){
   renderFitSync();
   if(fitAgain){ const f = fitForce; fitAgain = false; fitForce = false; setTimeout(() => f ? fitSync(true) : fitSyncSoon(), f ? 300 : 3000); }
 }
+function fitOn(){ try{ return onProbe && !DB_UPLOAD && !!INBOX; }catch(e){ return false; } }   // hoisted; before INBOX exists (first draw): no
+function fitCells(s, fc, dc){
+  const f = (typeof fitState !== 'undefined' && fitState[runKey(s)]) || {};
+  fc.textContent = f.st === 'db' ? (f.rawOnly ? 'too short to fit' : f.quality+(f.ut ? ' · '+f.ut.toFixed(1)+' µT' : '')) : f.st === 'skip' ? 'not fitted' : f.st === 'up' ? 'fitting…' : '—';
+  dc.className = 'cst '+(f.st === 'db' ? 'db' : f.st === 'up' ? 'up' : f.st === 'err' ? 'err' : 'wait');
+  dc.textContent = f.st === 'db' ? (f.rawOnly ? 'raw readings in database ✓' : 'in database ✓'+(f.raw ? ' + raw' : '')) : f.st === 'up' ? 'fitting…' : f.st === 'skip' ? 'too short' : f.st === 'err' ? 'refused' : navigator.onLine ? 'not yet' : 'waiting for internet';
+  if(f.why) dc.title = f.why;
+}
 function renderFitSync(){
-  const box = el('fitSyncRows'); if(!box) return;
-  const on = onProbe && !DB_UPLOAD && !!INBOX;
-  el('fitSyncBlock').hidden = !on;
-  if(!on) return;
-  const cals = sessionsList.filter(x => x.kind && x.count).sort((a, b) => b.seq - a.seq);
-  el('fitSyncMsg').textContent = fitMsg;
-  if(!cals.length){ box.innerHTML = '<div class="sessempty">No calibration runs on this probe.</div>'; return; }
-  const frag = document.createDocumentFragment(), h = document.createElement('div');
-  h.className = 'fitrow head'; h.innerHTML = '<span>#</span><span>Note</span><span>Records</span><span>Fit</span><span>Office database</span>'; frag.appendChild(h);
-  for(const s of cals){
-    const f = fitState[runKey(s)] || {}, d = document.createElement('div');
-    d.className = 'fitrow'; d.innerHTML = '<span></span><span></span><span></span><span></span><span class="cst"></span>';
-    d.children[0].textContent = s.seq+1; d.children[1].textContent = s.note || '—'; d.children[2].textContent = s.count.toLocaleString();
-    d.children[3].textContent = f.st === 'db' ? (f.rawOnly ? 'too short to fit' : f.quality+(f.ut ? ' · '+f.ut.toFixed(1)+' µT' : '')) : f.st === 'skip' ? 'not fitted' : '—';
-    const c = d.children[4];
-    c.className = 'cst '+(f.st === 'db' ? 'db' : f.st === 'up' ? 'up' : f.st === 'err' ? 'err' : 'wait');
-    c.textContent = f.st === 'db' ? (f.rawOnly ? 'raw readings in database ✓' : 'in database ✓'+(f.raw ? ' + raw' : '')) : f.st === 'up' ? 'fitting…' : f.st === 'skip' ? 'too short' : f.st === 'err' ? 'refused' : navigator.onLine ? 'not yet' : 'waiting for internet';
-    if(f.why) c.title = f.why;
-    frag.appendChild(d);
-  }
-  box.replaceChildren(frag);
+  const on = fitOn();
+  el('btnFitSync').hidden = !on; el('fitSyncHint').hidden = !on;
+  el('fitSyncMsg').hidden = !on || !fitMsg; el('fitSyncMsg').textContent = fitMsg;
+  renderKindList('calRunsRows', 1);
 }
 
 /* ── Measurement runs into the office inbox, by themselves ──
