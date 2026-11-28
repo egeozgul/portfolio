@@ -247,10 +247,9 @@
   .sesswrap{margin-top:11px;border:1px solid var(--rule);border-radius:3px;overflow-x:auto}
   .sesshead,.sessrow{
     display:grid;
-    grid-template-columns:22px 34px minmax(150px,1fr) minmax(120px,1fr) minmax(150px,1fr)
-                          78px 66px 62px 62px 112px 96px;
-    min-width:1040px;
-    gap:8px;align-items:center;padding:7px 10px;
+    grid-template-columns:22px 112px minmax(90px,1fr) 62px 56px 70px 34px 112px 96px;
+    min-width:700px;
+    gap:6px;align-items:center;padding:6px 8px;
     font-family:var(--mono);font-size:11.5px;font-variant-numeric:tabular-nums;
   }
   .sesshead{background:#131a21;color:var(--dim);border-bottom:1px solid var(--rule);
@@ -259,7 +258,7 @@
   .sessrow{border-bottom:1px solid #172029;color:var(--ink)}
   .sessrow:last-child{border-bottom:0}
   .sessrow span:nth-child(2){color:var(--dim)}
-  .sesshead.cal,.sessrow.cal{grid-template-columns:34px minmax(150px,1fr) minmax(120px,1fr) minmax(150px,1fr) 66px 62px 62px 150px 112px 96px}
+  .sesshead.cal,.sessrow.cal{grid-template-columns:112px minmax(90px,1fr) 62px 56px 34px minmax(120px,150px) 112px 96px;min-width:690px}
   .sessrow.cal span:first-child{color:var(--dim)} .sessrow.cal span:nth-child(2){color:var(--ink)}
   .sessrow .rbtns{display:flex;gap:4px;justify-content:flex-end} .sessrow .rbtns button{padding:3px 7px}
   .sesshead input,.sessrow input.sel{width:15px;height:15px;margin:0;accent-color:var(--link);cursor:pointer}
@@ -865,9 +864,8 @@
     <div class="ctlhint" id="folderInfo" style="margin-top:6px"></div>
     <div class="sesswrap">
       <div class="sesshead">
-        <span><input type="checkbox" class="sel" id="sessAll" title="Select every run"></span><span>#</span><span>Started</span><span>Note</span><span>Location</span>
-        <span>Address</span><span>Records</span><span>Rate</span>
-        <span>Duration</span><span>Stored</span><span></span>
+        <span><input type="checkbox" class="sel" id="sessAll" title="Select every run"></span><span>Started</span><span>Note</span><span>Records</span>
+        <span>Length</span><span>Max depth</span><span>GPS</span><span>Stored</span><span></span>
       </div>
       <div class="sessbody" id="sessRows">
         <div class="sessempty">No measurement runs on the probe.</div>
@@ -881,8 +879,8 @@
     <div class="ctlhint" style="margin-top:6px">Calibration recordings (tumbles) on the probe. <b>Fit</b> is this app's magnetometer fit of
       each one; with the probe's login kept, the fit and the raw readings go into the office database by themselves.</div>
     <div class="sesswrap">
-      <div class="sesshead cal"><span>#</span><span>Started</span><span>Note</span><span>Location</span><span>Records</span><span>Rate</span>
-        <span>Duration</span><span>Fit</span><span>Stored</span><span></span></div>
+      <div class="sesshead cal"><span>Started</span><span>Note</span><span>Records</span><span>Length</span><span>GPS</span>
+        <span>Fit</span><span>Stored</span><span></span></div>
       <div class="sessbody" id="calSessRows"><div class="sessempty">No calibration recordings on the probe.</div></div>
     </div>
   </section>
@@ -2782,7 +2780,7 @@ function maxDepthSoon(m){
   setTimeout(async () => {
     try{ const b = await ldbGetBytes(m.key); m.maxDepthFt = b ? runMaxDepthFt(b) : null; m.depthChecked = true; await ldbPutMeta(m); }
     catch(e){ m.depthChecked = true; }
-    maxDepthBusy.delete(m.key); renderKindList('boreRunsRows', 0); if(typeof QCV !== 'undefined') QCV.renderList();
+    maxDepthBusy.delete(m.key); if(!maxDepthBusy.size) renderSessions();
   }, 50);
 }
 function renderSessions(){
@@ -2794,18 +2792,22 @@ function renderSessions(){
   const rowOf = (s, i, cal) => {
     const hz=s.sampleMs?1000/s.sampleMs:0, d=document.createElement('div'), key=runKey(s);
     d.className='sessrow'+(cal?' cal':'');
-    const when=s.epoch?new Date(s.epoch*1000).toLocaleString():'no clock';
-    const loc=`<span class="${s.gps?'':'nogps'}">${s.gps ? s.lat.toFixed(5)+', '+s.lon.toFixed(5)+'  ±'+s.acc+'m' : 'GPS unavailable'}</span>`;
     let fit='—';
     if(cal && typeof fitState!=='undefined'){ const f=fitState[key]||(INBOX && typeof fitMem==='function' ? fitMem()[key] : null)||{};
       fit = f.st==='db' ? (f.rawOnly ? 'too short to fit' : (f.quality||'')+(f.ut ? ' · '+f.ut.toFixed(1)+' µT' : '')) : f.st==='skip' ? 'too short to fit' : f.st==='up' ? 'fitting…' : '—'; }
+    // Started · Note · Records · Length · (Max depth) · GPS · (Fit) · Stored; the run number, rate and
+    // address on hover (Note, Records)
     d.innerHTML = (cal ? '' : `<span></span>`)+
-      `<span>${s.seq+1}</span><span>${when}</span><span class="sessname"></span>`+loc+
-      (cal ? '' : `<span>0x${s.start.toString(16).toUpperCase().padStart(6,'0')}</span>`)+
-      `<span>${s.count.toLocaleString()}</span><span>${hz?hz.toFixed(2)+' Hz':'—'}</span><span>${fmtDur(hz?s.count/hz:0)}</span>`+
+      `<span class="when"></span><span class="sessname"></span><span class="recs">${s.count.toLocaleString()}</span><span>${fmtDur(hz?s.count/hz:0)}</span>`+
+      (cal ? '' : `<span class="mdep"></span>`)+`<span class="gps"></span>`+
       (cal ? `<span class="fitcell"></span>` : '')+
       `<span>${runStatusPill(s)}</span>`;
+    shortWhen(s, d.querySelector('.when'));
     d.querySelector('.sessname').textContent = s.note || '—';   // text, never markup
+    d.querySelector('.sessname').title = 'Run '+(s.seq+1)+(s.note ? ': '+s.note : '');
+    d.querySelector('.recs').title = (hz ? hz.toFixed(2)+' Hz' : 'rate unknown')+' · starts at 0x'+s.start.toString(16).toUpperCase().padStart(6,'0')+' in probe memory';
+    if(cal){ const g = d.querySelector('.gps'); g.textContent = s.gps ? 'yes' : 'no'; g.title = s.gps ? s.lat.toFixed(6)+', '+s.lon.toFixed(6)+'  ±'+s.acc+' m' : 'No GPS position for this run'; if(!s.gps) g.className = 'gps nogps'; }
+    else depthGpsCells(s, d.querySelector('.mdep'), d.querySelector('.gps'));
     if(cal) d.querySelector('.fitcell').textContent = fit;
     const btns=document.createElement('span'); btns.className='rbtns';
     const b=document.createElement('button'); b.textContent='Read'; b.className='sessRead';
@@ -2826,7 +2828,7 @@ function renderSessions(){
   };
   for(const [boxId, cal, none] of [['sessRows', false, 'No measurement runs on the probe.'], ['calSessRows', true, 'No calibration recordings on the probe.']]){
     const box=el(boxId); if(!box) continue;
-    const rows=sessionsList.map((s,i)=>[s,i]).filter(([s])=>!!s.kind===cal);
+    const rows=sessionsList.map((s,i)=>[s,i]).filter(([s])=>!!s.kind===cal).sort((a,b)=>newestFirst(a[0],b[0]));   // newest first
     if(!rows.length){ box.innerHTML='<div class="sessempty">'+none+'</div>'; continue; }
     const frag=document.createDocumentFragment();
     for(const [s,i] of rows) frag.appendChild(rowOf(s, i, cal));
