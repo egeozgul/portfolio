@@ -282,6 +282,8 @@
   .st.local{color:#8fd2e8;background:#1b2b33;border-color:#2b4653}
   .st.queued{color:#ffd479;background:#3a2f16;border-color:#5c4a1f}
   .st.up{color:#a3e635;background:#1f2e16;border-color:#3c5a22}
+  .st.unver{color:#e5c07b;background:#2e2816;border-color:#5a4a22}
+  .st.bad{color:#ff8080;background:#2e1616;border-color:#5a2222}
   #btnSelfTest[hidden],#btnPoseCheck[hidden]{display:none!important}
   #dbBlock[hidden],#autoRunsTog[hidden],#btnFitSync[hidden],#fitSyncMsg[hidden]{display:none!important}
   .st.now{color:#7fd4ff;background:#132a38;border-color:#2c6a8a;position:relative;padding-left:16px}
@@ -2784,6 +2786,7 @@ function maxDepthSoon(m){
   }, 50);
 }
 function renderSessions(){
+  if(typeof inboxAskSoon === 'function' && INBOX && onProbe && !DB_UPLOAD && sessionsList.some(x => !x.kind && x.count > 0 && !inboxAsked.has(runKey(x)))) inboxAskSoon();
   if(typeof QCV!=='undefined') QCV.refresh();
   if(typeof renderFitSync==='function' && window.localIndex){ if(INBOX && onProbe && !fitBusy) fitSyncSoon(); if(INBOX && onProbe && !runBusy) runSyncSoon(); }
   renderKindList('boreRunsRows', 0);
@@ -6847,7 +6850,7 @@ async function calSaveToProbe(){
 el('cbSaveProbe').onclick = calSaveToProbe;
 el('btnCalFilesRefresh').onclick = calListRequest;
 el('btnCalFilesUp').onclick = () => calSync(true);
-addEventListener('online', () => { calSync(false); fitSyncSoon(); runSyncSoon(); devInfoSync(); });
+addEventListener('online', () => { inboxAsk(true); calSync(false); fitSyncSoon(); runSyncSoon(); devInfoSync(); });
 el('btnFitSync').onclick = () => fitSync(true);
 el('upNow').onclick = () => showTab('runs');
 el('chkAutoRuns').onchange = () => { lsSet('bl_autoup', el('chkAutoRuns').checked ? null : '0');
@@ -7384,7 +7387,7 @@ function runStatus(m){
   return 'local';
 }
 const fmtSize = n => n < 100000 ? (n/1000).toFixed(1)+' kB' : (n/1e6).toFixed(2)+' MB';
-const ST_TEXT = {probe:'only on probe', local:'on this device', queued:'queued', up:'in database ✓'};
+const ST_TEXT = {probe:'only on probe', local:'on this device', queued:'queued', up:'in database ✓', unver:'in database · unchecked', bad:'check failed'};
 /* What is being uploaded right now, shown on the run itself and as a badge in the top bar:
    upNow = {what, key (a run), i, n, phase ('reading' | 'sending'), pct}. */
 let upNow = null;
@@ -7392,8 +7395,17 @@ function nowText(u){ return u.phase === 'reading' ? 'reading '+(u.pct || 0)+'%' 
 function runStatusPill(s){
   const key = runKey(s);
   if(upNow && upNow.key === key) return `<span class="st now" data-runkey="${escAttr(key)}">${nowText(upNow)}</span>`;
-  const st = runStatus(window.localIndex && localIndex.get(key));
-  return `<span class="st ${st}" data-runkey="${escAttr(key)}">${ST_TEXT[st]}</span>`;
+  const m = window.localIndex && localIndex.get(key);
+  let st = runStatus(m), tip = '';
+  const ib = typeof inboxState === 'function' ? inboxState(s) : null;   // the database's own answer, when it can be asked
+  if(ib){
+    if(ib.state === 'verified'){ st = 'up'; tip = 'In the office database, checked by checksum'; }
+    else if(ib.state === 'large'){ st = 'up'; tip = 'In the office database (too large for the checksum check)'; }
+    else if(ib.state === 'unverified'){ st = 'unver'; tip = 'A file with this name and size is in the office database, not yet checked by checksum: it is checked when the run is read'; }
+    else if(st === 'up'){ st = m ? 'local' : 'probe'; tip = 'Not in the office database: it is uploaded again'; }
+  }
+  if(typeof inboxBad !== 'undefined' && inboxBad.has(key)){ st = 'bad'; tip = 'Uploaded twice, and the database\'s checksum did not match either time. Tried again the next time the probe is plugged in.'; }
+  return `<span class="st ${st}" data-runkey="${escAttr(key)}"${tip ? ' title="'+escAttr(tip)+'"' : ''}>${ST_TEXT[st]}</span>`;
 }
 const escAttr = t => String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 // update the badge and the run's own pill in place (no list redraw)
@@ -7918,7 +7930,7 @@ async function inboxLoad(){                // the probe's page only: is a login 
   catch(e){ INBOX = null; }
   inboxTok = null;
   renderInbox(); renderLocal(); renderSessions(); setButtons();
-  if(INBOX && navigator.onLine) inboxToken().then(() => { renderInbox(); processQueue(); }, e => dbMsg(e.message, 1));
+  if(INBOX && navigator.onLine) inboxToken().then(() => { renderInbox(); inboxAsk(true).then(() => processQueue()); }, e => dbMsg(e.message, 1));
   if(INBOX){ calSyncSoon(); fitSyncSoon(); devInfoSync(); }
 }
 
@@ -8275,9 +8287,12 @@ async function runSync(){
   if(runBusy){ runAgain = true; return; }
   if(calSyncBusy || fitBusy || queueBusy){ setTimeout(() => runSyncSoon(), 4000); return; }   // one job on the link at a time
   if(!navigator.onLine) return;
+  await inboxAsk();                                      // what the database already has, first
   const mem = runMem();
   const todo = sessionsList.filter(x => !x.kind && x.count > 0).sort((a, b) => a.seq - b.seq)
-    .filter(x => { const k = runKey(x), m = localIndex.get(k); return !(m && m.uploaded) && !mem.has(k); });
+    .filter(x => { const k = runKey(x), m = localIndex.get(k);
+      if(INBOX_ST && inboxAsked.has(k)) return !inboxHas(x) && !inboxBad.has(k);      // the database's answer counts
+      return !(m && m.uploaded) && !mem.has(k); });
   if(!todo.length) return;
   runBusy = true;
   let done = 0, had = 0, stop = null, i = 0;
@@ -8297,7 +8312,7 @@ async function runSync(){
           if(!localIndex.has(k)) throw new Error('the run was not read whole');
         }
         const m = localIndex.get(k);
-        if(!m.uploaded){ m.queued = m.queued || new Date().toISOString(); await ldbPutMeta(m); await uploadInbox(k); }
+        if(!m.uploaded || INBOX_ST){ m.queued = m.queued || new Date().toISOString(); await ldbPutMeta(m); await uploadInbox(k); }
         localIndex.get(k).uploaded && localIndex.get(k).uploaded.already ? had++ : done++;
         runRemember(k);
       }catch(e){
@@ -8335,16 +8350,78 @@ async function inboxToken(force){
   INBOX.tool = tool; inboxTok = {at:d.access_token, exp:Date.now()/1000 + (d.expires_in || 3600) - 60};
   return inboxTok.at;
 }
-async function uploadInbox(key){
-  const m = localIndex.get(key);
-  if(!m || m.uploaded) return true;
-  const job = (INBOX.job || '').trim() || 'nojob';    // without a job code: nojob__…, the office assigns the job site
-  const buf = await ldbGetBytes(key);
-  if(!buf) throw new Error('the run\'s data is gone from this browser');
-  if(buf.byteLength !== m.session.count * REC_SIZE) throw new Error('the kept copy has '+buf.byteLength+' bytes for '+m.session.count+' records; read the run again');
-  if(await sha256Hex(buf) !== m.sha256) throw new Error('the stored copy no longer matches its checksum');
+/* ── Uploaded runs, checked by checksum, known to the database (0022) ──
+   Plugging in: the app asks the database about every run on the probe at once (its file names and
+   exact size, records × 32 bytes), and gets one state per run:
+     verified    a file of that run is in the inbox and passed the checksum check: skip it
+     large       in the inbox, too large for the store's checksum to be checked: taken as in
+     unverified  a file with that name and size is there but not checked: the run is read, and the
+                 database compares checksums; it is uploaded again only if they differ
+     missing     not there: read, upload, check
+   After every upload the app sends its MD5 of the run and the database compares it with its own
+   checksum of the stored file (inbox_verify); the result is kept in the database (probe_uploads),
+   so every phone or laptop sees the same answer. A failed check: one more upload under the next
+   name, checked again; if that fails too, the run is marked "check failed" for this session and
+   tried again next time. Files are never overwritten or deleted. Without 0022 (or offline) this
+   browser's own record of its uploads counts, as before. */
+let INBOX_ST = null;                        // Map runKey -> {state, path}; null: the database cannot be asked
+const inboxAsked = new Set(), inboxBad = new Set();
+let inboxAskBusy = false, inboxAskT = null, inboxAskFailAt = 0;
+const VERIFY = {ok:0, bad:0, broken:false}; // this session's checks; all failing means the check itself is broken
+function runNamesFor(s, probe){             // the run's file names, without the job code: the plain one first
+  const st = runStamp(s), note = s.note || 'run'+(s.seq+1), pr = probe || el('brandName').textContent || 'probe';
+  const clean = t => t.replace(/[^A-Za-z0-9_.-]/g,'_') + '.bin', alt = st+'_'+note+'-run'+(s.seq+1);
+  return [clean(st+'_'+note+'_'+pr), clean(alt+'_'+pr), clean(alt+'-2_'+pr), clean(alt+'-3_'+pr)];
+}
+function inboxState(s){ return (INBOX_ST && s && INBOX_ST.get(runKey(s))) || null; }
+function inboxHas(s){ const st = inboxState(s); return st && (st.state === 'verified' || st.state === 'large') ? st : null; }
+async function inboxAsk(force){
+  if(!INBOX || !onProbe || DB_UPLOAD || inboxAskBusy || !navigator.onLine) return;
+  if(!force && Date.now() - inboxAskFailAt < 60000) return;
+  const runs = sessionsList.filter(x => !x.kind && x.count > 0), todo = force ? runs : runs.filter(x => !inboxAsked.has(runKey(x)));
+  if(!todo.length) return;
+  inboxAskBusy = true;
+  try{
+    const ans = await probeRpc('probe_inbox_has', {p_runs: todo.map(x => ({names: runNamesFor(x), bytes: x.count * REC_SIZE}))});
+    if(!Array.isArray(ans)) throw new Error('no answer');
+    if(!INBOX_ST) INBOX_ST = new Map();
+    todo.forEach((x, i) => { const a = ans[i]; if(a && a.state){ INBOX_ST.set(runKey(x), a); inboxAsked.add(runKey(x)); } });
+    renderSessions();
+  }catch(e){ inboxAskFailAt = Date.now(); }  // a database without 0022, or offline: this browser's own record counts
+  finally{ inboxAskBusy = false; }
+}
+function inboxAskSoon(){ clearTimeout(inboxAskT); inboxAskT = setTimeout(() => inboxAsk(), 400); }
+
+// MD5 of the bytes: the store's own checksum is an MD5, so this is what the database compares
+function md5Hex(buf){
+  const b = new Uint8Array(buf), n = b.length, words = ((n + 8) >>> 6) + 1, x = new Uint32Array(words * 16);
+  for(let i = 0; i < n; i++) x[i >> 2] |= b[i] << ((i % 4) * 8);
+  x[n >> 2] |= 0x80 << ((n % 4) * 8);
+  x[words * 16 - 2] = (n * 8) >>> 0; x[words * 16 - 1] = Math.floor(n / 0x20000000);
+  const K = [], S = [7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,
+                     4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  for(let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0;
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  for(let o = 0; o < x.length; o += 16){
+    let A = a0, B = b0, C = c0, D = d0;
+    for(let i = 0; i < 64; i++){
+      let F, g;
+      if(i < 16){ F = (B & C) | (~B & D); g = i; }
+      else if(i < 32){ F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+      else if(i < 48){ F = B ^ C ^ D; g = (3 * i + 5) % 16; }
+      else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+      F = (F + A + K[i] + x[o + g]) >>> 0;
+      A = D; D = C; C = B; B = (B + ((F << S[i]) | (F >>> (32 - S[i])))) >>> 0;
+    }
+    a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+  }
+  return [a0, b0, c0, d0].map(v => [0, 8, 16, 24].map(sh => ((v >>> sh) & 255).toString(16).padStart(2, '0')).join('')).join('');
+}
+
+// one POST into the inbox; {already: true} when the name is taken (the inbox never overwrites)
+async function putInbox(file, buf){
   let at = await inboxToken();
-  const file = safePart(job)+'__'+runFileName(m), path = INBOX.tool+'/'+file;
+  const path = INBOX.tool+'/'+file;
   const put = tok => fetch(SB+'/storage/v1/object/probe-inbox/'+path.split('/').map(encodeURIComponent).join('/'),
     {method:'POST', headers:{apikey:SB_KEY, Authorization:'Bearer '+tok, 'Content-Type':'application/octet-stream', 'x-upsert':'false'}, body:buf});
   let r;
@@ -8354,11 +8431,57 @@ async function uploadInbox(key){
   const why = (d && (d.message || d.error || d.msg)) || txt || 'HTTP '+r.status;
   const already = !r.ok && (r.status === 409 || /duplicate|already exists/i.test(why));
   if(!r.ok && !already) throw new Error(why);
-  m.uploaded = {at:new Date().toISOString(), inbox:'probe-inbox/'+path, job, already};
-  m.queued = null; m.lastError = null;
-  await ldbPutMeta(m);
-  log((already ? 'Already in the office inbox: ' : 'Uploaded to the office inbox: ')+'probe-inbox/'+path, 'ok');
-  return true;
+  return {already};
+}
+// the database's answer to a check; true when the run counts as safely in
+function verifyOk(v, file){
+  if(v && v.verified){ VERIFY.ok++; return true; }
+  if(v && v.large){ log('In the office inbox, too large for the checksum check: '+file, 'ok'); return true; }
+  VERIFY.bad++;
+  if(!VERIFY.ok && VERIFY.bad >= 3 && !VERIFY.broken){
+    VERIFY.broken = true;
+    log('The checksum check fails for every run, so the check itself is not working (not the data). Uploads go on without it; tell the office.', 'err');
+  }
+  return VERIFY.broken;
+}
+async function uploadInbox(key){
+  const m = localIndex.get(key);
+  if(!m) return true;
+  const st = INBOX_ST ? INBOX_ST.get(key) : null, job = (INBOX.job || '').trim() || 'nojob';   // no job code: nojob__…
+  const done = async (file, v, existing) => {
+    const ver = v ? (v.verified ? true : v.large ? 'large' : false) : null;
+    m.uploaded = {at:new Date().toISOString(), inbox:'probe-inbox/'+INBOX.tool+'/'+file, job, already:!!existing, verified:ver};
+    m.queued = null; m.lastError = null;
+    await ldbPutMeta(m);
+    if(INBOX_ST) INBOX_ST.set(key, {state: ver === true ? 'verified' : ver === 'large' ? 'large' : 'unverified', path:file});
+    log((existing ? 'Already in the office inbox' : 'Uploaded to the office inbox')+(ver === true ? ', checked by checksum ✓: ' : ': ')+'probe-inbox/'+INBOX.tool+'/'+file, 'ok');
+    return true;
+  };
+  if(st && (st.state === 'verified' || st.state === 'large')){ if(!m.uploaded) await done(st.path, {verified: st.state === 'verified', large: st.state === 'large'}, true); return true; }
+  if(!INBOX_ST && m.uploaded) return true;              // the database cannot be asked: this browser's record, as before
+  if(inboxBad.has(key)) throw new Error('its upload failed the checksum check twice; it is tried again the next time the probe is plugged in');
+  const buf = await ldbGetBytes(key);
+  if(!buf) throw new Error('the run\'s data is gone from this browser');
+  if(buf.byteLength !== m.session.count * REC_SIZE) throw new Error('the kept copy has '+buf.byteLength+' bytes for '+m.session.count+' records; read the run again');
+  if(await sha256Hex(buf) !== m.sha256) throw new Error('the stored copy no longer matches its checksum');
+  const canCheck = !!INBOX_ST && !VERIFY.broken, md5 = canCheck ? md5Hex(buf) : null;
+  // a file with this name and size is there but was never checked: check it; upload only if it fails
+  if(canCheck && st && st.state === 'unverified' && st.path){
+    const v = await probeRpc('inbox_verify', {p_path: st.path, p_md5: md5});
+    if(v && v.found && verifyOk(v, st.path)) return done(st.path, v, true);
+    if(v && v.found) log('The copy in the office inbox does not match this run (checksum): '+st.path+'. Uploading a good copy.', 'err');
+  }
+  let fails = 0;
+  for(const n of runNamesFor(m.session, m.probe)){
+    const file = safePart(job)+'__'+n, r = await putInbox(file, buf);
+    if(r.already){ if(!INBOX_ST) return done(file, null, true); continue; }   // that name holds another file: the next name
+    if(!canCheck) return done(file, null, false);
+    const v = await probeRpc('inbox_verify', {p_path: file, p_md5: md5});
+    if(verifyOk(v, file)) return done(file, v, false);
+    if(++fails >= 2){ inboxBad.add(key); throw new Error('uploaded twice and the database\'s checksum did not match either time; both files are kept for the office to look at'); }
+    log('The database\'s checksum of '+file+' does not match this run: uploading it once more.', 'err');
+  }
+  throw new Error('every file name for this run is taken in the inbox');
 }
 /* ── Calibration files into the office database, by themselves ──
    Device calibrations (the files kept on the probe) go into device_calibrations as soon as this

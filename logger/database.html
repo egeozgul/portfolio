@@ -265,7 +265,11 @@ const SECTIONS = [
    colsOld:'id,device_serial,device_id,job_code,project_id,source_run_id,lat,lon,gps_accuracy_m,calibrated_at,field_ut,residual,coverage,points,filename,content,sha256,size_bytes,org_id,uploaded_by,created_at', order:'calibrated_at.desc',
    name:r=>r.filename, list:[['device_serial','Probe','mono'],['calibrated_at','Fitted','date'],['job_code','Job code','mono'],['project_id','Job site','ref:projects'],['field_ut','Field µT','num'],['tumble_records','Tumble records','num']]},
   {id:'probe_inbox_files', title:'Probe inbox', desc:'Runs uploaded from the probes (job__time_note_probe.bin), waiting for the office to take them in. Open one to see its readings.', table:'probe_inbox_files', cols:'tool,object_path,bytes,created_at', order:'created_at.desc', key:r=>r.object_path,
-   name:r=>String(r.object_path||'').split('/').pop(), list:[['tool','Probe','mono'],['object_path','File','file'],['bytes','Size','bytes'],['created_at','Uploaded','date']]},
+   name:r=>String(r.object_path||'').split('/').pop(), list:[['tool','Probe','mono'],['object_path','File','file'],['bytes','Size','bytes'],['verified','Checksum','verified'],['created_at','Uploaded','date']]},
+  {id:'probe_uploads', title:'Upload checks', desc:'Each probe file checked by checksum after upload: the app\u2019s checksum against the store\u2019s own. A mismatch is a damaged upload, kept for staff to look at.', table:'probe_uploads',
+   cols:'object_id,tool,path,bytes,md5,store_etag,verified,verified_at,checked_at,checks', order:'checked_at.desc', key:r=>r.object_id,
+   missing:'Not in this database yet: run change file 0022_probe_inbox_has.sql once.',
+   name:r=>String(r.path||'').split('/').pop(), list:[['tool','Probe','mono'],['path','File','mono'],['bytes','Size','bytes'],['verified','Verified','bool'],['checked_at','Checked','date']]},
   {group:'People & access'},
   {id:'staff_users', title:'Staff', desc:'Logins that can see everything.', table:'staff_users', cols:'user_id,created_at', order:'created_at.asc', key:r=>r.user_id,
    name:r=>r.user_id, list:[['user_id','Login','mono'],['created_at','Added','date']]},
@@ -307,6 +311,7 @@ function cell(r, [k, , kind]){
   if(kind === 'num') return esc(fmtNum(v));
   if(kind === 'bytes') return esc(fmtBytes(+v));
   if(kind === 'bool') return v ? '<span class="pill ok">yes</span>' : '<span class="pill">no</span>';
+  if(kind === 'verified') return v === true ? '<span class="pill ok">✓ checked</span>' : v === false ? '<span class="pill bad">✗ mismatch</span>' : v === 'large' ? '<span class="pill">too large</span>' : '<span class="pill">not checked</span>';
   if(kind === 'mono') return '<span class="mono">'+esc(v)+'</span>';
   if(kind === 'file') return '<span class="mono">'+esc(String(v).split('/').pop())+'</span>';
   if(kind === 'status') return '<span class="pill '+(v==='released'?'ok':v==='rejected'?'bad':'info')+'">'+esc(v)+'</span>';
@@ -360,6 +365,11 @@ function derive(){
   const runs = (data.runs && data.runs.rows) || [], files = [];
   for(const r of runs) for(const f of (r.files || [])) files.push(Object.assign({id:r.id+'|'+f.path, run:r.run, bore:r.bore, project:r.project, run_id:r.id}, f));
   data.raw_files = {rows:files, total:files.length, error:data.runs && data.runs.error};
+  // the checksum result of each inbox file (probe_uploads, 0022), shown in Probe inbox
+  const chk = new Map(((data.probe_uploads && data.probe_uploads.rows) || []).map(u => [u.tool+'/'+u.path, u]));
+  for(const r of ((data.probe_inbox_files && data.probe_inbox_files.rows) || [])){
+    const u = chk.get(r.object_path); r.verified = u ? (u.verified ? true : String(u.store_etag||'').includes('-') ? 'large' : false) : null;
+  }
 }
 let loadGen = 0;
 async function loadAll(){
