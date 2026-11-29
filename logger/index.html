@@ -7602,6 +7602,10 @@ async function folderReady(ask){                      // asking needs a tap (a b
   }catch(e){ return false; }
 }
 const safePart = t => String(t||'').trim().replace(/[^A-Za-z0-9_.-]/g,'_').replace(/^\.+/,'_').slice(0,60) || '_';
+// the job code in an inbox name: no "__" inside it, since "__" is what separates the job code from the run's name
+const jobPart = t => safePart(t).replace(/_{2,}/g,'_');
+// the probe's serial (BL-A001): from the cable page's info, else the probe login's own probe (over Bluetooth), else its name
+function probeSerial(){ return (probeInfo && probeInfo.serial) || (typeof INBOX !== 'undefined' && INBOX && INBOX.tool) || el('brandName').textContent || 'probe'; }
 function runFolder(m){
   const s = m.session, b = /^(.*?)[-_ ]*R(\d+)(?:[-_ ]*T(\d))?$/i.exec((s.note||'').trim());
   return [safePart(m.probe), s.kind ? 'calibration' : b && b[1] ? safePart(b[1].toUpperCase()) : 'other'];
@@ -8162,7 +8166,7 @@ function magPointsOf(u){                             // clean raw readings, thin
   return pts;
 }
 function fitDoc(s, f){
-  const serial = (probeInfo && probeInfo.serial) || el('brandName').textContent || 'probe';
+  const serial = probeSerial();
   const m = BOARD_CAL && BOARD_CAL.mag;
   return {format:'borelogger-field-mag-calibration', serial, calibrated_at:sessionIso(s),
     source:{kind:'calibration recording', session:s.seq+1, note:s.note || '', flash_start:s.start, records:s.count,
@@ -8204,7 +8208,7 @@ async function fitSync(force){
     for(const s of cals){
       const k = runKey(s), f0 = fitState[k];
       // done: stored with its tumble (or the database cannot take tumbles yet), or too short to fit
-      if(!force && f0 && ((f0.st === 'skip' && (f0.final || fitNoTumble)) || (f0.st === 'db' && (f0.raw || fitNoTumble)))) continue;
+      if(!force && f0 && ((f0.st === 'skip' && (f0.final || fitNoTumble)) || (f0.st === 'db' && (f0.raw || fitNoTumble)) || f0.st === 'err')) continue;   // refused: again only on Upload
       if(recording || dumpActive){ fitAgain = true; break; }
       fitState[k] = {st:'up'}; renderFitSync();
       setUpNow({what:'Fitting calibration run', i:cals.indexOf(s)+1, n:cals.length});
@@ -8214,7 +8218,7 @@ async function fitSync(force){
         const f = MAGFIT.fit(magPointsOf(u), SI);
         if(!s.epoch){ fitState[k] = {st:'skip', final:true, why:'the recording has no clock time, so it has no date'}; fitRemember(k, fitState[k]); continue; }
         if(f.error){                                    // too short to fit: keep the raw tumble alone (0020), else list it
-          const job = (INBOX.job || '').trim(), serial = (probeInfo && probeInfo.serial) || el('brandName').textContent || 'probe';
+          const job = (INBOX.job || '').trim(), serial = probeSerial();
           let stored = false;
           if(!fitNoTumble){
             try{
@@ -8256,7 +8260,7 @@ async function fitSync(force){
   renderFitSync();
   if(fitAgain){ const f = fitForce; fitAgain = false; fitForce = false; setTimeout(() => f ? fitSync(true) : fitSyncSoon(), f ? 300 : 3000); }
 }
-function fitOn(){ try{ return onProbe && !DB_UPLOAD && !!INBOX; }catch(e){ return false; } }   // hoisted; before INBOX exists (first draw): no
+function fitOn(){ try{ return inboxLink(); }catch(e){ return false; } }   // hoisted; before INBOX exists (first draw): no
 function fitCells(s, fc, dc){
   const f = (typeof fitState !== 'undefined' && fitState[runKey(s)]) || {};
   fc.textContent = f.st === 'db' ? (f.rawOnly ? 'too short to fit' : f.quality+(f.ut ? ' · '+f.ut.toFixed(1)+' µT' : '')) : f.st === 'skip' ? 'not fitted' : f.st === 'up' ? 'fitting…' : '—';
@@ -8298,7 +8302,7 @@ async function runSync(){
   const mem = runMem();
   const todo = sessionsList.filter(x => !x.kind && x.count > 0).sort((a, b) => a.seq - b.seq)
     .filter(x => { const k = runKey(x), m = localIndex.get(k);
-      if(INBOX_ST && inboxAsked.has(k)) return !inboxHas(x) && !inboxBad.has(k);      // the database's answer counts
+      if(INBOX_ST && inboxAsked.has(k)) return !inboxHas(x) && !inboxBad.has(k) && !inboxFull.has(k);      // the database's answer counts
       return !(m && m.uploaded) && !mem.has(k); });
   if(!todo.length) return;
   runBusy = true;
@@ -8372,7 +8376,7 @@ async function inboxToken(force){
    tried again next time. Files are never overwritten or deleted. Without 0022 (or offline) this
    browser's own record of its uploads counts, as before. */
 let INBOX_ST = null;                        // Map runKey -> {state, path}; null: the database cannot be asked
-const inboxAsked = new Set(), inboxBad = new Set();
+const inboxAsked = new Set(), inboxBad = new Set(), inboxFull = new Set();   // inboxFull: every name taken, not tried again this visit
 let inboxAskBusy = false, inboxAskT = null, inboxAskFailAt = 0;
 const VERIFY = {ok:0, bad:0, broken:false}; // this session's checks; all failing means the check itself is broken
 function runNamesFor(s, probe){             // the run's file names, without the job code: the plain one first
@@ -8502,7 +8506,7 @@ async function uploadInbox(key){
   }
   let fails = 0;
   for(const n of runNamesFor(m.session, m.probe)){
-    const file = safePart(job)+'__'+n, r = await putInbox(file, buf);
+    const file = jobPart(job)+'__'+n, r = await putInbox(file, buf);
     if(r.already){ if(!INBOX_ST) return done(file, null, true); continue; }   // that name holds another file: the next name
     if(!canCheck) return done(file, null, false);
     const v = await probeRpc('inbox_verify', {p_path: file, p_md5: md5});
@@ -8510,7 +8514,8 @@ async function uploadInbox(key){
     if(++fails >= 2){ inboxBad.add(key); throw new Error('uploaded twice and the database\'s checksum did not match either time; both files are kept for the office to look at'); }
     log('The database\'s checksum of '+file+' does not match this run: uploading it once more.', 'err');
   }
-  throw new Error('every file name for this run is taken in the inbox');
+  inboxFull.add(key);
+  throw new Error('every file name for this run is taken in the inbox (not tried again until the page is reloaded)');
 }
 /* ── Calibration files into the office database, by themselves ──
    Device calibrations (the files kept on the probe) go into device_calibrations as soon as this
@@ -8579,7 +8584,7 @@ async function calSync(force){
 }
 async function uploadFieldFit(){
   if(!cal || !INBOX) return;
-  const serial = (probeInfo && probeInfo.serial) || el('brandName').textContent || 'probe', when = localIso(new Date());
+  const serial = probeSerial(), when = localIso(new Date());
   const fix = (typeof lastFix !== 'undefined' && lastFix && Date.now() - (lastFix.t || 0) < 3600e3) ? lastFix : null;   // a position from the last hour
   const job = (INBOX.job || '').trim();
   const out = {format:'borelogger-field-mag-calibration', serial, ble_name:el('brandName').textContent || null, fitted_at:when,
