@@ -1580,7 +1580,7 @@ function handle(f){
     cfgRx.chunks[f[1]] = f.slice(2);
   }
   else if(type===0x61 && f.length>=5){ cfgDone(f); }
-  else if(type>=0x62 && type<=0x66){ calFrame(f); }   // calibration files on the probe
+  else if(type>=0x62 && type<=0x67){ calFrame(f); }   // calibration files on the probe; 0x67 the database login
   else if(type===0x10 && f.length>=14){ decodeStatus(f); }
 }
 
@@ -1791,6 +1791,7 @@ async function connect(){
     requestIndex();
     requestConfig();
     calListRequest();
+    if(!DB_UPLOAD) send(0x15);                // the probe's database login, to ask about its uploads (see bleLoginPiece)
     el('lampLink').classList.add('on');
     el('hint').style.display='none';
     el('mtu').textContent='streaming 4 Hz';
@@ -1808,6 +1809,7 @@ function onDisconnect(){
   el('mtu').textContent='—';
   chData=chCtrl=chStat=null;
   calFiles=null; renderCalFiles();
+  if(typeof INBOX !== 'undefined' && INBOX && INBOX.ble){ INBOX = null; inboxTok = null; INBOX_ST = null; inboxAsked.clear(); bleLogin = null; }
   frag.data.buf=null; frag.stat.buf=null;
   memPending.clear();
   recording=false; dumpActive=false;
@@ -2786,7 +2788,7 @@ function maxDepthSoon(m){
   }, 50);
 }
 function renderSessions(){
-  if(typeof inboxAskSoon === 'function' && INBOX && onProbe && !DB_UPLOAD && sessionsList.some(x => !x.kind && x.count > 0 && !inboxAsked.has(runKey(x)))) inboxAskSoon();
+  if(typeof inboxAskSoon === 'function' && INBOX && (onProbe || INBOX.ble) && !DB_UPLOAD && sessionsList.some(x => !x.kind && x.count > 0 && !inboxAsked.has(runKey(x)))) inboxAskSoon();
   if(typeof QCV!=='undefined') QCV.refresh();
   if(typeof renderFitSync==='function' && window.localIndex){ if(INBOX && onProbe && !fitBusy) fitSyncSoon(); if(INBOX && onProbe && !runBusy) runSyncSoon(); }
   renderKindList('boreRunsRows', 0);
@@ -6759,6 +6761,7 @@ function calReadFile(name){
 function calFrame(f){
   const t = f[0], dv = new DataView(f.buffer, f.byteOffset, f.byteLength), dec = b => new TextDecoder().decode(b);
   if(t===0x62 && calFiles && f.length>=9) calFiles.rows.push({size:dv.getUint32(5,true), name:dec(f.slice(9))});
+  else if(t===0x67) bleLoginPiece(f);
   else if(t===0x63){ clearTimeout(calListT); if(calFiles){ calFiles.done = true; renderCalFiles(); if(onProbe && !DB_UPLOAD){ renderInbox(); calSync(false); } } }
   else if(t===0x64 && calRead) calRead.parts.push(f.slice(2));
   else if(t===0x65 && calRead && f.length>=5){
@@ -7786,7 +7789,7 @@ const DB_UPLOAD = SB_LOCAL && new URLSearchParams(location.search).has('sb') && 
    That account may only add files to its own inbox folder: probe-inbox/<tool>/<job>__<file>.
    The office picks them up from there. */
 let INBOX = null, inboxTok = null;       // {email, password, job, tool}; {at, exp}
-const upOn = () => DB_UPLOAD || !!INBOX;
+const upOn = () => DB_UPLOAD || (!!INBOX && !INBOX.ble);   // the login from Bluetooth only asks, never uploads
 const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
 const lsSet = (k, v) => { try{ if(v==null) localStorage.removeItem(k); else localStorage.setItem(k, v); }catch(e){} };
 // same storage key and format as the probe's field page, so one sign-in serves both
@@ -8376,7 +8379,7 @@ function runNamesFor(s, probe){             // the run's file names, without the
 function inboxState(s){ return (INBOX_ST && s && INBOX_ST.get(runKey(s))) || null; }
 function inboxHas(s){ const st = inboxState(s); return st && (st.state === 'verified' || st.state === 'large') ? st : null; }
 async function inboxAsk(force){
-  if(!INBOX || !onProbe || DB_UPLOAD || inboxAskBusy || !navigator.onLine) return;
+  if(!INBOX || !(onProbe || INBOX.ble) || DB_UPLOAD || inboxAskBusy || !navigator.onLine) return;
   if(!force && Date.now() - inboxAskFailAt < 60000) return;
   const runs = sessionsList.filter(x => !x.kind && x.count > 0), todo = force ? runs : runs.filter(x => !inboxAsked.has(runKey(x)));
   if(!todo.length) return;
@@ -8389,6 +8392,27 @@ async function inboxAsk(force){
     renderSessions();
   }catch(e){ inboxAskFailAt = Date.now(); }  // a database without 0022, or offline: this browser's own record counts
   finally{ inboxAskBusy = false; }
+}
+/* Over Bluetooth the probe sends its database login (0x15 -> 0x67 pieces), so this page can ask the
+   database which runs are uploaded and checked, as the cable page does. Only to ask: nothing is
+   uploaded over Bluetooth (upOn() is off for this login). Prototype: the Bluetooth link is not
+   encrypted; pairing with a PIN is the fix, later. */
+let bleLogin = null;
+function bleLoginPiece(f){
+  if(onProbe) return;                        // the cable page reads it from /api/dblogin
+  const i = f[1], n = f[2];
+  if(!n){ bleLogin = null; if(INBOX && INBOX.ble){ INBOX = null; INBOX_ST = null; renderSessions(); } return; }
+  if(i === 0) bleLogin = {n, parts: []};
+  if(!bleLogin || bleLogin.n !== n) return;
+  bleLogin.parts[i] = f.slice(3);
+  if(bleLogin.parts.filter(Boolean).length < n) return;
+  let d = null;
+  try{ const all = new Uint8Array(bleLogin.parts.reduce((a, p) => a + p.length, 0)); let o = 0; for(const p of bleLogin.parts){ all.set(p, o); o += p.length; }
+       d = JSON.parse(new TextDecoder().decode(all)); }catch(e){ d = null; }
+  bleLogin = null;
+  if(!d || !d.email || !d.password) return;
+  INBOX = {email:d.email, password:d.password, job:d.job || '', tool:null, ble:true}; inboxTok = null;
+  inboxToken().then(() => inboxAsk(true)).catch(() => {});
 }
 function inboxAskSoon(){ clearTimeout(inboxAskT); inboxAskT = setTimeout(() => inboxAsk(), 400); }
 
@@ -8509,7 +8533,7 @@ function calSeen(){ try{ return new Set(JSON.parse(localStorage.getItem(calSeenK
 function calSeenAdd(name){ try{ const s = calSeen(); s.add(name); localStorage.setItem(calSeenKey(), JSON.stringify([...s])); }catch(e){} }
 // force: offer every file again (the database still skips the ones it has)
 async function calSync(force){
-  if(!INBOX || !chCtrl || !calFiles || !calFiles.done || !calFiles.rows.length) return;
+  if(!INBOX || INBOX.ble || !chCtrl || !calFiles || !calFiles.done || !calFiles.rows.length) return;
   if(calSyncBusy){ calSyncAgain = true; calSyncForce = calSyncForce || !!force; return; }   // a press while it runs: done right after
   if(typeof runBusy !== 'undefined' && (runBusy || fitBusy)){ setTimeout(() => calSync(force), 4000); return; }   // one job on the link at a time
   if(!navigator.onLine){ for(const r of calFiles.rows) if(calState[r.name] !== 'db') calState[r.name] = 'wait'; renderCalFiles(); return; }
