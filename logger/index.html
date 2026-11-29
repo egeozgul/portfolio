@@ -815,6 +815,7 @@
         <span>Sessions <b id="useSess">—</b></span>
         <span id="useNote"></span>
       </div>
+      <div class="ctlhint" id="eraseWhy" style="margin-top:6px"></div>
     </div>
     <div class="tablewrap m-ascii" id="hexWrap" hidden>
       <div class="hexhead">
@@ -2165,17 +2166,16 @@ el('btnRecMeas').onclick=()=>startRecording(0);
 el('btnRecCal').onclick=()=>startRecording(1);
 el('btnStop').onclick=()=>send(CMD.STOP);
 el('btnStopCal').onclick=()=>send(CMD.STOP);
-el('btnErase').onclick=()=>{
-  const meta = x => localIndex.get(runKey(x)) || {};
-  const unsafe = sessionsList.filter(x => upOn() ? meta(x).uploaded == null : !meta(x).fileSaved);
-  const notKept = unsafe.filter(x => !localIndex.has(runKey(x))).length;
-  if(!confirm((unsafe.length
-        ? (upOn()
-            ? `${unsafe.length} of the ${sessionsList.length} runs on the probe are NOT uploaded to the office database`+
-              ` (${notKept} not even kept on this device). `
-            : `${unsafe.length} of the ${sessionsList.length} runs on the probe are NOT saved as a file`+
-              ` (${notKept} not even kept on this device). `)
-        : '')+
+el('btnErase').onclick=async ()=>{
+  if(eraseBusyNow) return;
+  eraseBusyNow = true; el('btnErase').disabled = true; el('eraseWhy').textContent = 'Checking with the office database that every recording is there…';
+  let g;
+  try{ g = await eraseCheck(true); } catch(e){ g = {ok:false, why:'Could not check with the office database: '+e.message}; }
+  finally{ eraseBusyNow = false; }
+  eraseGate = g; setButtons();
+  if(!g.ok){ alert('Not erased. '+g.why); return; }
+  const n = sessionsList.filter(x => x.count > 0).length;
+  if(!confirm((g.free ? '' : `All ${n} recording${n>1?'s':''} on the probe ${n>1?'are':'is'} in the office database (checked just now). The database copies stay. `)+
       'Erase all 16 MB of on-board memory? This cannot be undone, and takes about 40 seconds.')) return;
   erasing=true; erasePct=0; setButtons();
   el('useNote').textContent='erasing 0%';
@@ -2234,7 +2234,10 @@ function setButtons(){
   el('btnStream').disabled=!live;
   el('btnHex').disabled=!live;
   const busy=!live||recording||dumpActive||verifying||erasing;
-  el('btnErase').disabled=busy;
+  const eg = eraseGateNow();
+  el('btnErase').disabled=busy||!eg.ok;
+  el('btnErase').title = eg.ok ? (eg.free ? 'Erase the whole memory' : 'Every recording on the probe is in the office database: the memory may be erased') : eg.why;
+  el('eraseWhy').textContent = live && !eg.ok ? eg.why : '';
   el('btnUsage').disabled=!live;
   el('btnSessRefresh').disabled=!live||dumpActive;
   // reading sessions is refused by the board while it records
@@ -2789,6 +2792,7 @@ function maxDepthSoon(m){
   }, 50);
 }
 function renderSessions(){
+  if(typeof eraseGateSoon === 'function' && chCtrl && !eraseBusyNow) try{ eraseGateSoon(); }catch(e){}
   if(typeof inboxAskSoon === 'function' && INBOX && (onProbe || INBOX.ble) && !DB_UPLOAD && sessionsList.some(x => !x.kind && x.count > 0 && !inboxAsked.has(runKey(x)))) inboxAskSoon();
   if(typeof QCV!=='undefined') QCV.refresh();
   if(typeof renderFitSync==='function' && window.localIndex){ if(inboxLink() && !fitBusy) fitSyncSoon(); if(inboxLink() && !runBusy) runSyncSoon(); }
@@ -8516,6 +8520,68 @@ async function uploadInbox(key){
   }
   inboxFull.add(key);
   throw new Error('every file name for this run is taken in the inbox (not tried again until the page is reloaded)');
+}
+/* ── Erase memory only when every recording on the probe is in the office database ──
+   Measurement runs: verified by checksum in the probe's inbox (probe_inbox_has, 0022/0023).
+   Field calibrations: their raw recording in field_calibrations, by offering it to add_field_calibration
+   (0020), which answers "already here" or stores it. Asked again right before erasing. Nothing is ever
+   deleted one run at a time: the probe's memory is a log that is erased whole. A memory with no
+   recordings, an unprepared one or one from other firmware may always be erased (nothing to keep). */
+var eraseGate = null, eraseBusyNow = false, eraseGateT = null, eraseGateSig = '', eraseGateAt = 0;
+function eraseFree(){ return logForeign || capacityKb === 0 || !sessionsList.some(x => x.count > 0); }
+function eraseGateNow(){
+  try{ if(eraseFree()) return {ok:true, free:true}; }catch(e){ return {ok:false, why:''}; }
+  return eraseGate || {ok:false, why:'Erase memory turns on once every recording on the probe is confirmed in the office database (checking…).'};
+}
+const recName = x => (x.kind ? 'calibration ' : '')+(x.note || 'run '+(x.seq+1));
+async function eraseCheck(fresh){
+  if(eraseFree()) return {ok:true, free:true};
+  if(!INBOX || DB_UPLOAD) return {ok:false, why:'Erase memory turns on once every recording is confirmed in the office database, which needs the probe\'s office-database login kept on it (Data Management, over the cable).'};
+  if(!navigator.onLine) return {ok:false, why:'No internet: cannot confirm that every recording is in the office database, so Erase memory stays off.'};
+  const runs = sessionsList.filter(x => !x.kind && x.count > 0), cals = sessionsList.filter(x => x.kind && x.count > 0);
+  const missing = [];
+  if(runs.length){
+    const ans = await probeRpc('probe_inbox_has', {p_runs: runs.map(x => ({names: runNamesFor(x), bytes: x.count * REC_SIZE}))});
+    if(!Array.isArray(ans)) throw new Error('no answer about the runs');
+    if(!INBOX_ST) INBOX_ST = new Map();
+    runs.forEach((x, i) => { if(ans[i] && ans[i].state){ INBOX_ST.set(runKey(x), ans[i]); inboxAsked.add(runKey(x)); }
+                             if(!(ans[i] && ans[i].state === 'verified')) missing.push(recName(x)); });
+  }
+  // field calibrations: their raw recording offered to add_field_calibration (0020). The database answers
+  // "already here", or stores it and answers with its row: either way it is then in the database. Never a duplicate.
+  // In the background, a recording the database already confirmed (stored with its raw tumble) counts: those rows
+  // cannot be deleted. Pressing Erase memory (fresh) offers every one again.
+  for(const s of cals){
+    const f0 = (typeof fitState !== 'undefined' && fitState[runKey(s)]) || (typeof fitMem === 'function' && fitMem()[runKey(s)]) || null;
+    if(!fresh && f0 && f0.st === 'db' && f0.raw) continue;
+    if(!s.epoch){ missing.push(recName(s)+' (no clock time)'); continue; }
+    if(recording || dumpActive) return {ok:false, why:'Waiting for the probe to be free, to check its calibration recordings.'};
+    const u = await calRunBytes(s);
+    if(!u || u.byteLength !== s.count * REC_SIZE) throw new Error('could not read '+recName(s)+' off the probe');
+    const name = ('fieldtumble_'+probeSerial()+'_'+runStamp(s)+'_'+(s.note || 'cal'+(s.seq+1))).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 110)+'.bin';
+    let res = null;
+    try{ res = await probeRpc('add_field_calibration', {p_filename:name, p_tumble_b64:b64of(u), p_calibrated_at:sessionIso(s), p_job_code:(INBOX.job || '').trim() || null,
+                                                          p_lat:s.gps ? s.lat : null, p_lon:s.gps ? s.lon : null, p_gps_accuracy_m:s.gps ? s.acc : null}); }
+    catch(e){ if(e.message === 'no internet' || e.stop) throw e; res = null; }
+    if(!(res && res.id)) missing.push(recName(s));
+  }
+  renderSessions();
+  if(missing.length) return {ok:false, missing, why: missing.length+' recording'+(missing.length>1?'s are':' is')+' not confirmed in the office database yet, so Erase memory stays off: '+
+                             missing.slice(0, 6).join(', ')+(missing.length > 6 ? ', and '+(missing.length-6)+' more' : '')+'.'};
+  return {ok:true};
+}
+function eraseGateSoon(delay = 1500){
+  clearTimeout(eraseGateT);
+  eraseGateT = setTimeout(async () => {
+    if(!chCtrl || eraseBusyNow) return;
+    if(recording || dumpActive || erasing || (typeof runBusy !== 'undefined' && runBusy) || calSyncBusy || fitBusy || queueBusy){ eraseGateSoon(5000); return; }
+    const sig = sessionsList.map(x => runKey(x)+':'+x.count).join(',')+'|'+(INBOX ? INBOX.email : '')+'|'+navigator.onLine
+      +'|'+(INBOX_ST ? [...INBOX_ST.values()].filter(v => v.state === 'verified').length : -1)
+      +'|'+(typeof fitState !== 'undefined' ? Object.values(fitState).filter(f => f && f.st === 'db').length : -1);   // an upload finished: ask again
+    if(sig === eraseGateSig && eraseGate && Date.now() - eraseGateAt < 60000) return;
+    try{ eraseGate = await eraseCheck(false); }catch(e){ eraseGate = {ok:false, why:'Could not check with the office database: '+e.message}; }
+    eraseGateSig = sig; eraseGateAt = Date.now(); setButtons();
+  }, delay);
 }
 /* ── Calibration files into the office database, by themselves ──
    Device calibrations (the files kept on the probe) go into device_calibrations as soon as this
