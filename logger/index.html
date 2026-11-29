@@ -1063,13 +1063,12 @@
     <div class="covnote">Four steps with the probe streaming. The result is saved to the probe as a new calibration file.</div>
     <details class="fold mini"><summary>How it works</summary><div class="dbgnote">Stream at the full sample rate, then work through the four steps. Everything is computed here from
       the raw data: nothing the board records changes. The result can be <b>saved to the probe</b>, where it is added to its calibration files (nothing is overwritten), and downloaded.
-      Load the board's current config first, so its device ID and any steps you skip are kept.</div></details>
+      It starts from the probe's current calibration, read when you connect, so its device ID and any steps you skip are kept.</div></details>
     <div class="row" style="margin-top:10px">
-      <label>Earlier calibration (config.json) <input type="file" id="cbLoad" accept=".json,application/json" style="width:auto"></label>
       <span class="covnote" id="cbLoaded"></span>
       <button id="cbRecCal">Record a calibration session on the board</button>
     </div>
-    <details class="fold mini"><summary>Values from the loaded file · save or load captured data</summary>
+    <details class="fold mini"><summary>Values from the current calibration · save or load captured data</summary>
     <div class="cbout" id="cbLoadedVals"></div>
     <div class="row" style="margin-top:8px">
       <button id="cbSaveCap">Save captured data</button>
@@ -1138,15 +1137,14 @@
     <div class="cbresult">
       <div class="cbh">Result</div>
       <div class="covnote" id="cbWarn" style="white-space:pre-wrap"></div>
-      <div class="row" style="margin-top:8px"><button id="cbSaveProbe" class="primary" disabled>Save to probe</button><button id="cbSave">Download</button><button id="cbCopy">Copy</button></div>
+      <div class="row" style="margin-top:8px"><button id="cbSaveProbe" class="primary" disabled>Save to probe</button></div>
       <div class="covnote" id="cbSaveMsg" style="margin-top:6px"></div>
-      <details class="fold mini"><summary>Show the file</summary>
-        <textarea id="cbJson" class="cbjson" readonly spellcheck="false"></textarea>
-      </details>
+      <textarea id="cbJson" hidden readonly aria-hidden="true"></textarea><!-- the file Save to probe sends -->
     </div>
   </section>
 
-  <details class="fold panel" id="cfgFold">
+  <!-- not shown: the probe's config.json is read on connect; this holds its state for the code -->
+  <details class="fold panel" id="cfgFold" hidden>
     <summary><span class="lbl">Probe's config.json</span><span class="covnote" id="cfgSummary">not loaded</span></summary>
   <section class="controls">
     <div class="ctlcard">
@@ -5878,20 +5876,6 @@ function cb4Fit(){
 const CB_RULES = [   // the same limits the firmware enforces
   ['accel','bias_g',3,-0.2,0.2], ['accel','scale',3,0.8,1.2], ['accel','align_deg',2,-10,10],
   ['mag','hard_iron_uT',3,-500,500], ['mag','align_deg',3,-10,10]];
-function cbLoadFile(file){
-  const rd=new FileReader();
-  rd.onload=()=>{
-    let o; try{ o=JSON.parse(rd.result); }catch(e){ log('That config.json is not valid JSON: '+e.message,'err'); return; }
-    if(!o || typeof o!=='object' || Array.isArray(o)){ log('That config.json is not a JSON object.','err'); return; }
-    CALB.loaded=o;
-    if(o.mag && typeof o.mag.axis_map==='string' && parseMap(o.mag.axis_map)){
-      el('inpMap').value=o.mag.axis_map; el('inpMap').dispatchEvent(new Event('change'));
-    }
-    log('Loaded config.json: device '+(o.device_id ?? '?')+', calibration v'+(o.cal_version||0),'ok');
-    cbRender();
-  };
-  rd.readAsText(file);
-}
 const cbRound=(v,d)=>Number(v.toFixed(d));
 function cbBuildConfig(){
   const L=CALB.loaded||{}, la=L.accel||{}, lm=L.mag||{};
@@ -5923,7 +5907,7 @@ function cbBuildConfig(){
   });
   const stamped=calStamp(out);           // app: format, which probe, when it was done
   const warn=[];
-  if(out.device_id==null) warn.push('device_id unknown -- load the board\'s config.json, or connect so its name shows the ID');
+  if(out.device_id==null) warn.push('device_id unknown -- connect to the probe so its calibration or name gives the ID');
   for(const [sec,key,n,lo,hi] of CB_RULES){
     const v=out[sec][key];
     if(!(Array.isArray(v) && v.length===n && v.every(x=>typeof x==='number' && x>=lo && x<=hi)))
@@ -5975,7 +5959,7 @@ function cbRender(){
   const q4=S.res4&&!S.res4.err ? (S.poses.length<CB_GOOD_POSES?'fair: few poses':S.res4.conditioned&&S.res4.dipAfter.sd<0.3?'good':'fair') : '';
   el('cbSteps').innerHTML=chip('1 bias & scale',!!q1,q1)+chip('2 iron',!!q3,q3)+chip('3 alignment',!!q2,q2)+chip('4 mag alignment',!!q4,q4);
   el('cbLoaded').textContent = S.loaded ? 'loaded: device '+(S.loaded.device_id ?? '?')+', calibration v'+(S.loaded.cal_version||0)+
-      (S.loaded.cal_date?' ('+S.loaded.cal_date+')':'') : 'no config loaded -- starting from defaults';
+      (S.loaded.cal_date?' ('+S.loaded.cal_date+')':'') : 'no calibration read from the probe yet -- starting from defaults';
   for(const [b,m] of [['cb1Start','pose'],['cb2Start','rot']]){
     el(b).textContent = S.mode===m ? 'Stop capturing' : 'Start capturing';
   }
@@ -6182,7 +6166,7 @@ function cbLoadedSummary(){
   const f=v=>Array.isArray(v) ? '['+v.map(x=>Array.isArray(x)?'['+x.join(', ')+']':x).join(', ')+']' : (v ?? '—');
   const a=L.accel||{}, m=L.mag||{};
   el('cbLoadedVals').textContent =
-    'from the file -- used by any step you do not redo, and kept in the new config.json:\n'+
+    'from the current calibration -- used by any step you do not redo, and kept in the new config.json:\n'+
     '  accel  bias_g '+f(a.bias_g)+'   scale '+f(a.scale)+'   align_deg '+f(a.align_deg)+'\n'+
     '  mag    axis_map '+f(m.axis_map)+'   hard_iron_uT '+f(m.hard_iron_uT)+'   align_deg '+f(m.align_deg)+'\n'+
     '         soft_iron '+f(m.soft_iron);
@@ -6201,7 +6185,7 @@ function cbLoadCapture(file){
   const rd=new FileReader();
   rd.onload=()=>{
     let o; try{ o=JSON.parse(rd.result); }catch(e){ log('Not valid JSON: '+e.message,'err'); return; }
-    if(!o || o.format!=='borelogger-calibration-capture'){ log('That is not a saved calibration capture -- for a config.json, use "Earlier calibration" instead.','err'); return; }
+    if(!o || o.format!=='borelogger-calibration-capture'){ log('That is not a saved calibration capture.','err'); return; }
     const okPose=p=>p && Array.isArray(p.a) && p.a.length===3 && Array.isArray(p.m) && p.m.length===3;
     CALB.poses=(o.poses||[]).filter(okPose); CALB.rot=(o.rot||[]).filter(okPose);
     CALB.res1=CALB.res2=CALB.res4=null;
@@ -6591,7 +6575,6 @@ function finishPoseCheck(){
 }
 
 /* device calibration controls */
-el('cbLoad').addEventListener('change', e => { if(e.target.files[0]) cbLoadFile(e.target.files[0]); });
 el('cbLoadCap').addEventListener('change', e => { if(e.target.files[0]) cbLoadCapture(e.target.files[0]); e.target.value=''; });
 el('cbSaveCap').onclick = () => {
   const d=new Date().toISOString().slice(0,16).replace(/[:T]/g,'-');
@@ -6622,11 +6605,6 @@ el('cb2Fit').onclick = cb2Fit;
 el('cb3Fit').onclick = cb3Fit;
 el('cb3Use').onclick = cb3Use;
 el('cb4Fit').onclick = cb4Fit;
-el('cbCopy').onclick = () => { const t=el('cbJson'); t.select();
-  (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(
-    ()=>log('config.json copied','ok'), ()=>{ document.execCommand && document.execCommand('copy'); log('config.json selected -- copy it with Ctrl+C','ok'); }); };
-el('cbSave').onclick = () => { let o={}; try{ o=JSON.parse(el('cbJson').value); }catch(e){}   // app: named after probe + date
-  cbDownload(el('cbJson').value, calFileName(o)); };
 el('inpMap').addEventListener('change', () => cbRender());
 cbRender();
 /* debug panel controls -- wired here, after el() and the DOM exist */
@@ -6836,7 +6814,7 @@ async function calSaveToProbe(){
   const msg = t => { el('cbSaveMsg').textContent = t; };
   if(!chCtrl){ log('Connect to the probe first.','err'); return; }
   let txt = el('cbJson').value, o;
-  try{ o = JSON.parse(txt); }catch(e){ msg('Not saved: the text above is not valid JSON ('+e.message+').'); return; }
+  try{ o = JSON.parse(txt); }catch(e){ msg('Not saved: the calibration is not valid JSON ('+e.message+').'); return; }
   if(!txt.endsWith('\n')) txt += '\n';
   const bytes = new TextEncoder().encode(txt);
   if(bytes.length > 4096){ msg('Not saved: '+bytes.length+' bytes, the probe takes up to 4096.'); return; }
