@@ -199,6 +199,23 @@
   }
   .usetext b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
   .tablewrap{margin-top:12px;border:1px solid var(--rule);border-radius:3px;overflow:hidden}
+  /* internal flash: one stacked bar and a four-line legend */
+  .fstitle{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+  .fsbar{display:flex;height:10px;margin-top:12px;background:#0e141a;border:1px solid var(--rule);border-radius:3px;overflow:hidden}
+  .fsbar i{display:block;height:100%;width:0;transition:width .3s}
+  .fsbar i + i{box-shadow:inset 1px 0 0 #0e141a}
+  @media (prefers-reduced-motion:reduce){.fsbar i{transition:none}}
+  .k-fw{background:#4fa3d9}.k-json{background:#d9a54f}.k-other{background:#7c8a96}.k-sys{background:#4a5560}
+  .k-free{background:#0e141a;box-shadow:inset 0 0 0 1px var(--rule)}
+  .fslegend{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 22px;margin-top:10px;
+    font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+  .fsrow{display:flex;align-items:baseline;gap:8px;min-width:0}
+  .fsrow .sw{flex:none;width:9px;height:9px;border-radius:2px;align-self:center}
+  .fsrow span{flex:1;min-width:0}
+  .fsrow b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+  .fsrow em{font-style:normal;font-size:10.5px;color:#5f7180;white-space:nowrap}
+  .fsblock .ctlhint{margin-top:8px}
+  .fsblock .ctlhint:empty{display:none}
   .thscroll{overflow-x:auto}
   .datainfo{
     margin-top:4px;font-family:var(--mono);font-size:11px;color:var(--dim);
@@ -635,6 +652,8 @@
     <div class="lamp rec" id="lampRec"><i></i>Recording</div>
   </div>
   <button id="upNow" class="upnow" type="button" hidden title="Uploading to the office database: open Data Management"><i></i><span></span></button>
+  <a id="lnkViewer" class="btnlink" href="https://egeozgul.com/logger/viewer.html" target="_blank" rel="noopener"
+     title="Open the 3D survey viewer in a new tab: runs from the office database (staff sign-in). This page and its Bluetooth link stay open.">3D viewer</a>
   <button id="btnConnect" class="primary connbtn"><i class="cdot" aria-hidden="true"></i><span>Connect</span></button>
   <button id="btnCable" style="display:none" title="This probe has a USB cable plugged in. Open its own copy of this app over the cable: much faster downloads, and it works on iPhone too.">Switch to cable</button>
 </header>
@@ -1013,6 +1032,21 @@
         <div class="tscroll" id="tScroll"><div id="tSpacer"></div><div id="tRows"></div></div>
       </div>
     </div>
+  </section>
+
+  <section class="mem fsblock" id="fsBlock">
+    <div class="memhead">
+      <div class="fstitle"><span class="lbl">Internal flash</span><span class="covnote" id="fsCap">firmware and settings files · view only</span></div>
+      <div class="membtns"><button id="btnFsRefresh" disabled>Refresh</button></div>
+    </div>
+    <div class="fsbar" id="fsBar" role="img" aria-label="Internal flash use"><i class="k-fw"></i><i class="k-json"></i><i class="k-other"></i><i class="k-sys"></i></div>
+    <div class="fslegend" id="fsLegend">
+      <div class="fsrow"><i class="sw k-fw"></i><span>Firmware</span><b id="fsFwPct">—</b><em id="fsFw"></em></div>
+      <div class="fsrow"><i class="sw k-json"></i><span>JSON files</span><b id="fsJsonPct">—</b><em id="fsJson"></em></div>
+      <div class="fsrow"><i class="sw k-other"></i><span title="Other files, plus the file system's own bookkeeping">Other</span><b id="fsOtherPct">—</b><em id="fsOther"></em></div>
+      <div class="fsrow"><i class="sw k-free"></i><span>Free</span><b id="fsFreePct">—</b><em id="fsFree"></em></div>
+    </div>
+    <div class="ctlhint" id="fsMsg">Shown when this page is connected over the USB cable.</div>
   </section>
   </div>
 
@@ -2047,6 +2081,7 @@ function showTab(t){
   }
   try{ localStorage.setItem('bl_tab', t); }catch(e){}
   if(location.hash !== '#'+t) history.replaceState(null, '', '#'+t);
+  if(t === 'runs' && onProbe && typeof flashLoad === 'function') flashLoad();
   dirty = true;
   dispatchEvent(new Event('resize'));
   if(t==='devcal' && chCtrl && (!calFiles || calFiles.done)) calListRequest();
@@ -8923,6 +8958,39 @@ renderDb();
 log('Ready. Connect to the board to start.');
 showTab(location.hash.slice(1).split('&')[0] || (()=>{ try{ return localStorage.getItem('bl_tab'); }catch(e){ return null; } })());
 
+/* ── Data Management: the probe's internal flash (view only) ──
+   From the probe's own server (/api/fsinfo), so only on its cable page: the
+   flash size, what is free, and what firmware, JSON files and the rest take. */
+var flashInfo = null, flashBusy = false;
+async function flashLoad(){
+  if(!onProbe || flashBusy) return;
+  flashBusy = true; el('btnFsRefresh').disabled = true;
+  try{
+    const r = await fetch('/api/fsinfo', {cache:'no-store'});
+    const j = r.ok ? await r.json() : null;
+    if(!j || !j.ok || !(j.total > 0)) throw new Error(j && j.error ? j.error : 'this probe\'s firmware does not report it yet (update it)');
+    flashInfo = j; flashRender();
+  }catch(e){ el('fsMsg').textContent = 'Could not read the internal flash: '+e.message; }
+  finally{ flashBusy = false; el('btnFsRefresh').disabled = !onProbe; }
+}
+function flashRender(){
+  const j = flashInfo; if(!j) return;
+  const T = j.total, fw = j.firmware[0], js = j.json[0], ot = j.other[0], free = Math.min(j.free, T);
+  const sys = Math.max(0, T - free - fw - js - ot), rest = ot + sys;
+  const pct = v => 100*v/T, P = v => { const x = pct(v); return (x > 0 && x < 0.1 ? '<0.1' : x.toFixed(1))+'%'; };
+  const files = n => n+' file'+(n === 1 ? '' : 's');
+  const bar = el('fsBar').children;
+  [fw, js, ot, sys].forEach((v, i) => { bar[i].style.width = pct(v)+'%'; });
+  el('fsFwPct').textContent = P(fw);       el('fsFw').textContent = fmtSize(fw)+' · '+files(j.firmware[1]);
+  el('fsJsonPct').textContent = P(js);     el('fsJson').textContent = fmtSize(js)+' · '+files(j.json[1]);
+  el('fsOtherPct').textContent = P(rest);  el('fsOther').textContent = fmtSize(rest);
+  el('fsFreePct').textContent = P(free);   el('fsFree').textContent = fmtSize(free)+' of '+fmtSize(T);
+  el('fsCap').textContent = fmtSize(T)+' · firmware and settings files · view only';
+  el('fsBar').setAttribute('aria-label', 'Internal flash: '+P(free)+' free, firmware '+P(fw)+', JSON files '+P(js));
+  el('fsMsg').textContent = '';
+}
+el('btnFsRefresh').onclick = flashLoad;
+
 /* Served by the probe itself? Then connect over the cable straight away.
    (The GitHub copy is https; http plus a probe that answers /api/info with
    a cable link means this page came over the cable.) */
@@ -8939,6 +9007,7 @@ if(location.protocol==='http:'){
     addEventListener('pagehide', cableClose);
     cableConnect();
     inboxLoad();
+    flashLoad();
   }).catch(() => {});
 }
 
