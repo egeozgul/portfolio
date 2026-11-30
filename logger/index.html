@@ -170,10 +170,14 @@
   .ratefield input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 
   .strip{
-    display:flex;flex-wrap:wrap;gap:26px;
-    padding:9px 18px;background:#131a21;border-bottom:1px solid var(--rule);
+    display:flex;flex-wrap:wrap;gap:6px 24px;align-items:center;margin-right:auto;
     font-family:var(--mono);font-size:12px;color:var(--dim);
   }
+  #mtu{color:var(--ink)}
+  .upnow[hidden],.lamp[hidden]{display:none}
+  .connbtn{gap:8px}
+  .connbtn .cdot{flex:none;width:8px;height:8px;border-radius:50%;background:#33414e;box-shadow:inset 0 0 0 1px #0007}
+  .connbtn .cdot.on{background:var(--link);box-shadow:0 0 8px var(--link)}
   .strip b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
 
   main{padding:18px}
@@ -616,26 +620,24 @@
 <body>
 
 <header>
-  <div class="brand">
-    <h1 id="brandName">ESP32-LOG</h1>
+  <!-- the probe's Bluetooth name: kept for the code (file names, device ID), not shown -->
+  <h1 id="brandName" hidden>ESP32-LOG</h1>
+  <div class="strip">
     <span id="mtu">—</span>
+    <span hidden>Stored <b id="sStored">—</b></span>
+    <span>Free <b id="sFree">—</b></span>
+    <span>Battery <b id="sBat">—</b></span>
+    <span>Errors <b id="sErr">0</b></span>
+    <span>Sensors <b id="sHealth">—</b></span>
   </div>
   <div class="lamps">
-    <div class="lamp" id="lampLink"><i></i>Link</div>
+    <div class="lamp" id="lampLink" hidden><i></i>Link</div>
     <div class="lamp rec" id="lampRec"><i></i>Recording</div>
   </div>
   <button id="upNow" class="upnow" type="button" hidden title="Uploading to the office database: open Data Management"><i></i><span></span></button>
-  <button id="btnConnect" class="primary">Connect</button>
+  <button id="btnConnect" class="primary connbtn"><i class="cdot" aria-hidden="true"></i><span>Connect</span></button>
   <button id="btnCable" style="display:none" title="This probe has a USB cable plugged in. Open its own copy of this app over the cable: much faster downloads, and it works on iPhone too.">Switch to cable</button>
 </header>
-
-<div class="strip">
-  <span hidden>Stored <b id="sStored">—</b></span>
-  <span>Free <b id="sFree">—</b></span>
-  <span>Battery <b id="sBat">—</b></span>
-  <span>Errors <b id="sErr">0</b></span>
-  <span>Sensors <b id="sHealth">—</b></span>
-</div>
 
 <main>
   <div class="hint" id="hint">
@@ -2260,7 +2262,8 @@ el('inpRate').addEventListener('keydown',e=>{ if(e.key==='Enter') applyRate(); }
 
 function setButtons(){
   const live=!!chCtrl;
-  el('btnConnect').textContent=live?'Disconnect':'Connect';
+  el('btnConnect').querySelector('span').textContent=live?'Disconnect':'Connect';
+  el('btnConnect').querySelector('.cdot').classList.toggle('on', !!live);
   // the board refuses to record onto a foreign or unprepared log, and used
   // to do so silently -- an enabled button that does nothing is worse than a
   // disabled one that says why
