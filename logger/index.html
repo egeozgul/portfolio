@@ -544,6 +544,32 @@
   details.fold.mini > summary{font-size:11px;color:var(--dim)}
   details.fold.step > summary.cbh{padding:2px 0}
   .cbresult{border-top:1px solid var(--rule);margin-top:14px;padding-top:10px}
+  /* device calibration: a header with progress, each step a card, check and save side by side */
+  #calSec{padding:16px}
+  .cbhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px 18px;margin-bottom:6px}
+  .cbhead .lbl{margin-bottom:4px}
+  .cbhead .cbsteps{margin-top:0}
+  #calSec .cbstep,#calSec .cbresult{border:1px solid var(--rule);border-radius:4px;background:var(--card);padding:10px 14px;margin-top:10px}
+  #calSec details.cbstep > summary.cbh{display:flex;align-items:center;gap:10px;padding:2px 0;font-size:12.5px}
+  #calSec details.cbstep > summary::before{display:none}
+  #calSec details.cbstep > summary::after{content:'▸';color:var(--dim);font-size:11px;transition:transform .15s}
+  #calSec details.cbstep[open] > summary::after{transform:rotate(90deg)}
+  #calSec details.cbstep[open] > summary{border-bottom:1px solid var(--rule);padding-bottom:9px;margin-bottom:2px}
+  #calSec .cbresult > .cbh{display:flex;align-items:center;gap:10px;font-size:12.5px;border-bottom:1px solid var(--rule);padding:2px 0 9px;margin-bottom:2px}
+  .cbnum{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;
+    border:1px solid var(--rule);font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .cbtitle{flex:1;min-width:0}
+  .cbst{font-family:var(--mono);font-size:10.5px;color:var(--dim);white-space:nowrap}
+  .cbst.on{color:#8fe388}
+  #calSec .cbstep.done .cbnum{border-color:#3fbf7f;color:#8fe388}
+  #calSec .cbstep .dbgnote,#calSec .cbresult .dbgnote{border-left:2px solid var(--rule);padding:2px 0 2px 10px;margin-top:10px}
+  .cbbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:12px}
+  .bgrp{display:inline-flex;flex-wrap:wrap;gap:6px}
+  .bgrp + .bgrp{padding-left:14px;border-left:1px solid var(--rule)}
+  .cbfinal{display:grid;gap:0 12px;align-items:start}
+  @media (min-width:1000px){.cbfinal{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+  .cbwarn{white-space:pre-wrap;margin-top:8px}
+  .cbwarn:empty{display:none}
   #tab-health .scene{grid-template-columns:1fr}
   .opanel{background:var(--card);border:1px solid var(--rule);border-radius:4px;padding:12px;min-width:0}
   .opanel > .scene{border:0;padding:0;background:none}
@@ -1093,16 +1119,20 @@
 
   <div class="tabpage" id="tab-devcal" data-tab="devcal">
   <section class="dbg" id="calSec">
-    <div class="lbl" style="margin-bottom:6px">Device calibration</div>
-    <div class="cbsteps" id="cbSteps"></div>
+    <div class="cbhead">
+      <div><div class="lbl">Device calibration</div>
+        <div class="covnote">Work through the four steps with the probe streaming, check the result live, then save it to the probe.</div></div>
+      <div class="cbsteps" id="cbSteps" aria-label="Progress"></div>
+    </div>
 
     <details class="cbstep fold step" open>
-      <summary class="cbh">1 · Accelerometer bias and scale</summary>
+      <summary class="cbh"><span class="cbnum">1</span><span class="cbtitle">Accelerometer bias and scale</span><span class="cbst" id="cbSt1">not done</span></summary>
       <div class="dbgnote">Hold the tube completely still in <b>12 or more</b> orientations, about 3 s each — every axis
         pointing roughly <b>up once and down once</b>, plus some in between. A pose is captured automatically after 2 s of
         stillness, if it is at least 20° from every earlier one.</div>
-      <div class="row" style="margin-top:8px"><button id="cb1Start">Start capturing</button><button id="cb1Now">Capture now</button>
-        <button id="cb1Undo">Remove last</button><button id="cb1Clear">Clear</button><button id="cb1Fit">Compute</button>
+      <div class="cbbar"><span class="bgrp"><button id="cb1Start">Start capturing</button><button id="cb1Now">Capture now</button></span>
+        <span class="bgrp"><button id="cb1Undo">Remove last</button><button id="cb1Clear">Clear</button></span>
+        <span class="bgrp"><button id="cb1Fit" class="primary">Compute</button></span>
         <span class="covnote" id="cb1Live"></span></div>
       <div class="cbcover" id="cb1Cover"></div>
       <div class="covnote" id="cb1Need" style="margin-top:6px"></div>
@@ -1112,16 +1142,16 @@
     </details>
 
     <details class="cbstep fold step">
-      <summary class="cbh">2 · Magnetometer hard and soft iron</summary>
+      <summary class="cbh"><span class="cbnum">2</span><span class="cbtitle">Magnetometer hard and soft iron</span><span class="cbst" id="cbSt2">not done</span></summary>
       <div class="dbgnote">Uses the <b>magnetometer cloud</b> in the <a href="#cal">Field Calibration</a> tab (Fit now works from here): tumble the tube through every direction until
         the coverage is high, then fit. Do it <b>outdoors, away from metal</b>, with the tube fully assembled as deployed
         and the battery above 3.6 V.</div>
-      <div class="row" style="margin-top:8px"><button id="cb3Fit">Fit now</button><button id="cb3Use">Use the current fit</button></div>
+      <div class="cbbar"><span class="bgrp"><button id="cb3Fit" class="primary">Fit now</button><button id="cb3Use">Use the current fit</button></span></div>
       <div class="cbout" id="cb3Out"></div>
     </details>
 
     <details class="cbstep fold step">
-      <summary class="cbh">3 · Accelerometer alignment in the tube</summary>
+      <summary class="cbh"><span class="cbnum">3</span><span class="cbtitle">Accelerometer alignment in the tube</span><span class="cbst" id="cbSt3">not done</span></summary>
       <div class="dbgnote">Hold the tube in a fixed stand <b>at any angle</b> — upright, leaning, or lying in a
         <b>V-block</b> — and <b>roll it about its own axis</b>, roughly 30° each time, pausing about 3 s, for
         <b>8–12 positions</b> over at least three-quarters of a turn. Keep the stand or V-block fixed: only the tube turns,
@@ -1129,37 +1159,41 @@
         tube's axis: the chip's tilt relative to that axis is the result, and the setup's own angle is excluded.
         Uses step 1's bias and scale. Upright, it also uses step 2's magnetometer fit to tell how far the tube has turned;
         in a V-block it doesn't need the magnetometer at all.</div>
-      <div class="row" style="margin-top:8px"><button id="cb2Start">Start capturing</button><button id="cb2Now">Capture now</button>
-        <button id="cb2Undo">Remove last</button><button id="cb2Clear">Clear</button><button id="cb2Fit">Compute</button>
+      <div class="cbbar"><span class="bgrp"><button id="cb2Start">Start capturing</button><button id="cb2Now">Capture now</button></span>
+        <span class="bgrp"><button id="cb2Undo">Remove last</button><button id="cb2Clear">Clear</button></span>
+        <span class="bgrp"><button id="cb2Fit" class="primary">Compute</button></span>
         <span class="covnote" id="cb2Count"></span> <span class="covnote" id="cb2Live"></span></div>
       <div class="cbtwo"><canvas id="cb2Plot" class="cbplot"></canvas><div class="cbout" id="cb2Out"></div></div>
       <div class="covnote" id="cb2NowTxt" style="margin-top:4px;font-family:var(--mono)"></div>
     </details>
 
     <details class="cbstep fold step">
-      <summary class="cbh">4 · Magnetometer alignment to the accelerometer</summary>
+      <summary class="cbh"><span class="cbnum">4</span><span class="cbtitle">Magnetometer alignment to the accelerometer</span><span class="cbst" id="cbSt4">not done</span></summary>
       <div class="dbgnote">Uses step 1's still poses, which recorded both sensors. Finds the small rotation between the two
         chips that makes the dip the same in every pose. Do steps 1 and 2 first — and take step 1's poses outdoors too,
         or the dip will vary with the room, not the chips.</div>
-      <div class="row" style="margin-top:8px"><button id="cb4Fit">Compute</button></div>
+      <div class="cbbar"><span class="bgrp"><button id="cb4Fit" class="primary">Compute</button></span></div>
       <div class="cbout" id="cb4Out"></div>
     </details>
 
+    <div class="cbfinal">
     <details class="cbstep fold step" open>
-      <summary class="cbh">Check</summary>
+      <summary class="cbh"><span class="cbnum">✓</span><span class="cbtitle">Check</span><span class="cbst on">live</span></summary>
       <div class="dbgnote">A calibration applied live to the stream — display only. Turn the tube and watch
         the calibrated column hold steady.</div>
-      <div class="row" style="margin-top:8px"><label>Check with <select id="cbVerSel" style="width:auto;max-width:100%"></select></label></div>
+      <div class="cbbar"><label>Check with <select id="cbVerSel" style="width:auto;max-width:100%"></select></label></div>
       <div class="covnote" id="cbVerNote" style="margin-top:4px"></div>
       <div id="cbVerify"></div>
     </details>
 
     <div class="cbresult">
-      <div class="cbh">Result</div>
-      <div class="covnote" id="cbWarn" style="white-space:pre-wrap"></div>
-      <div class="row" style="margin-top:8px"><button id="cbSaveProbe" class="primary" disabled>Save to probe</button></div>
+      <div class="cbh"><span class="cbnum">↓</span><span class="cbtitle">Save</span></div>
+      <div class="dbgnote">Adds the new calibration to the probe as a new file. Earlier files are kept.</div>
+      <div class="covnote cbwarn" id="cbWarn"></div>
+      <div class="cbbar"><button id="cbSaveProbe" class="primary" disabled>Save to probe</button></div>
       <div class="covnote" id="cbSaveMsg" style="margin-top:6px"></div>
       <textarea id="cbJson" hidden readonly aria-hidden="true"></textarea><!-- the file Save to probe sends -->
+    </div>
     </div>
   </section>
 
@@ -5991,6 +6025,8 @@ function cbRender(){
   const q2=S.res2&&!S.res2.err ? (S.res2.coverDeg>=270&&S.res2.rmsDeg<0.1?'good':'fair') : '';
   const q3=S.res3 ? (S.res3.field>45&&S.res3.field<58?'good':'check field') : '';
   const q4=S.res4&&!S.res4.err ? (S.poses.length<CB_GOOD_POSES?'fair: few poses':S.res4.conditioned&&S.res4.dipAfter.sd<0.3?'good':'fair') : '';
+  [['cbSt1',q1],['cbSt2',q3],['cbSt3',q2],['cbSt4',q4]].forEach(([id,q])=>{ const e=el(id); if(!e) return;
+    e.textContent = q ? '✓ '+q : 'not done'; e.classList.toggle('on', !!q); e.closest('.cbstep').classList.toggle('done', !!q); });
   el('cbSteps').innerHTML=chip('1 bias & scale',!!q1,q1)+chip('2 iron',!!q3,q3)+chip('3 alignment',!!q2,q2)+chip('4 mag alignment',!!q4,q4);
   for(const [b,m] of [['cb1Start','pose'],['cb2Start','rot']]){
     el(b).textContent = S.mode===m ? 'Stop capturing' : 'Start capturing';
