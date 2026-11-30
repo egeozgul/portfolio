@@ -545,10 +545,22 @@
   details.fold.step > summary.cbh{padding:2px 0}
   .cbresult{border-top:1px solid var(--rule);margin-top:14px;padding-top:10px}
   #tab-health .scene{grid-template-columns:1fr}
+  .opanel{background:var(--card);border:1px solid var(--rule);border-radius:4px;padding:12px;min-width:0}
+  .opanel > .scene{border:0;padding:0;background:none}
+  .ohead{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:10px}
+  .ohead .lbl{margin:0}
+  .ohead .statrow.decl{margin-left:auto;align-items:center;font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+  .seg{display:inline-flex}
+  .seg button{padding:6px 10px;font-size:10.5px;border-radius:0}
+  .seg button:first-child{border-radius:3px 0 0 3px}
+  .seg button:last-child{border-radius:0 3px 3px 0;margin-left:-1px}
+  #tab-health .scene[hidden]{display:none}
+  #tiltCv{display:block;width:100%;height:420px;border-radius:3px;background:#0e141a}
+  #tNear.ok{color:#7fd18b}
   #tab-health .scene .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 18px;align-content:start}
   #tab-health .scene .stats > .lbl,#tab-health .scene .stats > .wide{grid-column:1/-1}
   #tab-health .scene .stats > .heading{align-self:center}
-  #tab-health .statrow.decl input{width:70px;background:#0e141a;color:var(--ink);border:1px solid var(--rule);border-radius:3px;
+  #tab-health .statrow.decl input{margin-left:8px;width:70px;background:#0e141a;color:var(--ink);border:1px solid var(--rule);border-radius:3px;
     padding:3px 5px;font-family:var(--mono);font-size:12px;text-align:right}
   .listrow{display:grid;grid-template-columns:34px 170px minmax(140px,1fr) 80px 64px minmax(150px,1.2fr);gap:8px;
     align-items:center;padding:7px 10px;border-bottom:1px solid #172029;font-family:var(--mono);font-size:11.5px;
@@ -627,7 +639,16 @@
     <canvas id="healthCv" class="healthcv"></canvas>
   </section>
   <div class="stages">
-  <section class="scene">
+  <div class="opanel" id="orientPanel">
+    <div class="ohead">
+      <span class="lbl">Orientation &amp; compass</span>
+      <span class="seg" role="group" aria-label="View">
+        <button id="btnView2d" type="button">2D compass</button><button id="btnView3d" type="button">3D orientation</button>
+      </span>
+      <span class="statrow decl"><span>Declination °</span>
+        <input id="inpDecl" type="number" step="0.1" value="0" aria-label="Magnetic declination in degrees (west negative)" title="For true north, e.g. about -14 in Boston; west is negative"></span>
+    </div>
+  <section class="scene" id="scene3d">
     <div class="viewport">
       <canvas id="att3d"></canvas>
       <div class="viewhint">Drag to move the camera</div>
@@ -641,8 +662,6 @@
       <div class="statrow"><span>Tube tilt</span><b id="aTubeTilt">—</b></div>
       <div class="statrow"><span>Lean azimuth</span><b id="aTubeLean">—</b></div>
       <div class="statrow"><span>Spin about axis</span><b id="aTubeSpin">—</b></div>
-      <div class="statrow decl"><span>Declination °</span>
-        <input id="inpDecl" type="number" step="0.1" value="0" aria-label="Magnetic declination in degrees (west negative)" title="For true north, e.g. about -14 in Boston; west is negative"></div>
       <div class="scenebtns wide">
         <button id="btnSelfTest" hidden>Viewer self-test</button>
         <button id="btnPoseCheck" hidden>Pose check</button>
@@ -684,7 +703,7 @@
     </div>
   </section>
 
-  <section class="scene">
+  <section class="scene" id="sceneCompass">
     <div class="viewport">
       <canvas id="compassCv"></canvas>
     </div>
@@ -722,6 +741,21 @@
         about −14 in Boston; west is negative.</div>
     
       </div>
+    </div>
+  </section>
+  </div>
+
+  <section class="scene" id="tiltPanel">
+    <div class="viewport"><canvas id="tiltCv"></canvas></div>
+    <div class="stats">
+      <div class="lbl">Angle to gravity</div>
+      <div class="bigread"><span>From vertical</span><b id="tVert">—</b></div>
+      <div class="bigread"><span>From horizontal</span><b id="tHorz">—</b></div>
+      <div class="statrow"><span>Nearest check</span><b id="tNear">—</b></div>
+      <div class="statrow"><span>Raw (uncalibrated)</span><b id="tRaw">—</b></div>
+      <div class="statrow"><span>Steady</span><b id="tSteady">—</b></div>
+      <div class="covnote wide" id="tNote">The probe's long axis against gravity, from the accelerometer: 0° hanging straight down,
+        90° lying flat, 45° halfway. Hold it against a square or a level to check these.</div>
     </div>
   </section>
   </div>
@@ -1060,22 +1094,6 @@
   <div class="tabpage" id="tab-devcal" data-tab="devcal">
   <section class="dbg" id="calSec">
     <div class="lbl" style="margin-bottom:6px">Device calibration</div>
-    <div class="covnote">Four steps with the probe streaming. The result is saved to the probe as a new calibration file.</div>
-    <details class="fold mini"><summary>How it works</summary><div class="dbgnote">Stream at the full sample rate, then work through the four steps. Everything is computed here from
-      the raw data: nothing the board records changes. The result can be <b>saved to the probe</b>, where it is added to its calibration files (nothing is overwritten), and downloaded.
-      It starts from the probe's current calibration, read when you connect, so its device ID and any steps you skip are kept.</div></details>
-    <div class="row" style="margin-top:10px">
-      <span class="covnote" id="cbLoaded"></span>
-      <button id="cbRecCal">Record a calibration session on the board</button>
-    </div>
-    <details class="fold mini"><summary>Values from the current calibration · save or load captured data</summary>
-    <div class="cbout" id="cbLoadedVals"></div>
-    <div class="row" style="margin-top:8px">
-      <button id="cbSaveCap">Save captured data</button>
-      <label>Load captured data <input type="file" id="cbLoadCap" accept=".json,application/json" style="width:auto"></label>
-      <span class="covnote">the poses, rolled positions and magnetometer cloud, to recompute later</span>
-    </div>
-    </details>
     <div class="cbsteps" id="cbSteps"></div>
 
     <details class="cbstep fold step" open>
@@ -1129,8 +1147,10 @@
 
     <details class="cbstep fold step" open>
       <summary class="cbh">Check</summary>
-      <div class="dbgnote">The calibration being built, applied live to the stream — display only. Turn the tube and watch
+      <div class="dbgnote">A calibration applied live to the stream — display only. Turn the tube and watch
         the calibrated column hold steady.</div>
+      <div class="row" style="margin-top:8px"><label>Check with <select id="cbVerSel" style="width:auto;max-width:100%"></select></label></div>
+      <div class="covnote" id="cbVerNote" style="margin-top:4px"></div>
       <div id="cbVerify"></div>
     </details>
 
@@ -5189,6 +5209,7 @@ function tick(ts){
     drawScene();
     drawAttitude();
     drawCompass();
+    drawTilt();
     lastDraw=ts; dirty=false;
   }
   requestAnimationFrame(tick);
@@ -5757,6 +5778,9 @@ function cbSymEig3(A){
 /* ── device calibration: capture, fitting, verification, config ──────
    Works only on RAW live samples, and changes nothing the board records.
    Values are computed here and leave as a config.json for the board. */
+/* which calibration the Check step uses: 'new' (the file the steps build) or a probe file's name.
+   It follows the newest work: a changed result picks 'new', a save picks the saved file. */
+var cbVer = {sel:'new', files:{}, reading:null, key:'', optSig:''};
 const CALB = { mode:null, win:[], poses:[], rot:[], res1:null, res2:null, res3:null, res4:null,
                loaded:null, live:'' };
 const CB_STILL_N = 52;          // ~2 s at 26.3 Hz
@@ -5928,20 +5952,30 @@ function cbDownload(txt, name){
   a.href=url; a.download=name; a.click(); URL.revokeObjectURL(url);
 }
 
-/* ── live verification: the candidate calibration applied to the stream ── */
-function cbVerify(){
+/* ── live verification: a calibration file's values applied to the stream ──
+   The file is either the new one the steps build (what Save to probe sends) or
+   one of the probe's own calibration files, picked in the Check step. */
+function cbCorrFrom(cfg){
+  const a=(cfg&&cfg.accel)||{}, m=(cfg&&cfg.mag)||{};
+  const arr=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>typeof x==='number'&&isFinite(x));
+  const okW=Array.isArray(m.soft_iron)&&m.soft_iron.length===3&&m.soft_iron.every(r=>arr(r,3));
+  return {b:arr(a.bias_g,3)?a.bias_g:[0,0,0], s:arr(a.scale,3)?a.scale:[1,1,1],
+          h:arr(m.hard_iron_uT,3)?m.hard_iron_uT:[0,0,0], W:okW?m.soft_iron:[[1,0,0],[0,1,0],[0,0,1]],
+          map:(typeof m.axis_map==='string' && parseMap(m.axis_map)) || magMap,
+          r2:arr(a.align_deg,2)?a.align_deg:[0,0], r4:arr(m.align_deg,3)?m.align_deg:[0,0,0]};
+}
+function cbVerify(cfg){
   const n=Math.min(13, samples.length); if(n<3) return null;
   const sl=samples.slice(-n).filter(s=>!s.health || (s.health[0]==='1' && s.health[2]==='1'));
   if(sl.length<3) return null;
   const mean=k=>[0,1,2].map(i=>sl.reduce((a,s)=>a+s[k[i]],0)/sl.length);
   const a=mean(['ax','ay','az']), m=mean(['mx','my','mz']);
-  const ac=cbAccCorr(), mc=cbMagCorr(), {k,sg}=cbTubeAxis(), [p,q]=[0,1,2].filter(j=>j!==k);
-  const r2=CALB.res2 && !CALB.res2.err ? CALB.res2.align : (CALB.loaded&&CALB.loaded.accel&&CALB.loaded.accel.align_deg)||[0,0];
-  const r4=CALB.res4 && !CALB.res4.err ? CALB.res4.align : (CALB.loaded&&CALB.loaded.mag&&CALB.loaded.mag.align_deg)||[0,0,0];
+  const C=cbCorrFrom(cfg), {k,sg}=cbTubeAxis(), [p,q]=[0,1,2].filter(j=>j!==k);
   const ax0=[0,0,0]; ax0[k]=sg;
-  const ref=[0,0,0]; ref[k]=sg; ref[p]=Math.tan(r2[0]*CB_D2R); ref[q]=Math.tan(r2[1]*CB_D2R);
-  const aC=a.map((v,i)=>(v-ac.b[i])/ac.s[i]);
-  const mRaw=cbMapVec(m), mC=cbMv(cbExp(r4.map(v=>v*CB_D2R)), cbMagApply(m, mc));
+  const ref=[0,0,0]; ref[k]=sg; ref[p]=Math.tan(C.r2[0]*CB_D2R); ref[q]=Math.tan(C.r2[1]*CB_D2R);
+  const aC=a.map((v,i)=>(v-C.b[i])/C.s[i]);
+  const mapV=v=>C.map.map(([i,sg])=>v[i]*sg);
+  const mRaw=mapV(m), mC=cbMv(cbExp(C.r4.map(v=>v*CB_D2R)), mapV(cbMv(C.W, m.map((v,i)=>v-C.h[i]))));
   const dip=(mm,aa)=>Math.asin(Math.max(-1,Math.min(1,-cbDot(cbUnit(mm),cbUnit(aa)))))*CB_R2D;
   return [['|a|', cbNorm(a).toFixed(4)+' g', cbNorm(aC).toFixed(4)+' g', '1.0000 g in every orientation'],
           ['tilt of the tube', cbAngleBetween(a,ax0).toFixed(3)+'°', cbAngleBetween(aC,ref).toFixed(3)+'°', 'constant while it turns in the stand'],
@@ -5958,8 +5992,6 @@ function cbRender(){
   const q3=S.res3 ? (S.res3.field>45&&S.res3.field<58?'good':'check field') : '';
   const q4=S.res4&&!S.res4.err ? (S.poses.length<CB_GOOD_POSES?'fair: few poses':S.res4.conditioned&&S.res4.dipAfter.sd<0.3?'good':'fair') : '';
   el('cbSteps').innerHTML=chip('1 bias & scale',!!q1,q1)+chip('2 iron',!!q3,q3)+chip('3 alignment',!!q2,q2)+chip('4 mag alignment',!!q4,q4);
-  el('cbLoaded').textContent = S.loaded ? 'loaded: device '+(S.loaded.device_id ?? '?')+', calibration v'+(S.loaded.cal_version||0)+
-      (S.loaded.cal_date?' ('+S.loaded.cal_date+')':'') : 'no calibration read from the probe yet -- starting from defaults';
   for(const [b,m] of [['cb1Start','pose'],['cb2Start','rot']]){
     el(b).textContent = S.mode===m ? 'Stop capturing' : 'Start capturing';
   }
@@ -5969,7 +6001,7 @@ function cbRender(){
   const cov=[0,1,2].map(j=>({up:S.poses.filter(p=>p.a[j]/cbNorm(p.a)>0.5).length, dn:S.poses.filter(p=>p.a[j]/cbNorm(p.a)<-0.5).length}));
   el('cb1Cover').innerHTML = S.poses.length+' poses &nbsp;'+cov.map((c,j)=>
       `<span class="${c.up?'on':''}">+${'xyz'[j]} ${c.up}</span><span class="${c.dn?'on':''}">−${'xyz'[j]} ${c.dn}</span>`).join('');
-  cbPoseTable(); cbLoadedSummary();
+  cbPoseTable();
   const r1=S.res1;
   el('cb1Out').textContent = !r1 ? '' : r1.err ? r1.err :
     'bias   '+r1.bias.map((v,j)=>'xyz'[j]+' '+f(v*1000,2)+' ± '+f(r1.sdBiasMg?r1.sdBiasMg[j]:NaN,2)).join('   ')+' mg\n'+
@@ -6011,6 +6043,8 @@ function cbRender(){
   // output
   const c=cbBuildConfig();
   el('cbJson').value=c.txt;
+  const vk=JSON.stringify([c.src, (()=>{ try{ const o=JSON.parse(c.txt); return [o.accel,o.mag]; }catch(e){ return null; } })()]);
+  if(vk!==cbVer.key){ const had=cbVer.key; cbVer.key=vk; if(had && c.src.length) cbVerPick('new'); }
   el('cbWarn').textContent = (c.src.length?'new: '+c.src.join(', ')+'. ':'')+(c.kept.length?'kept from the loaded config: '+c.kept.join(', ')+'. ':'')+
     (c.warn.length?'\n'+c.warn.join('\n'):'');
 }
@@ -6160,52 +6194,116 @@ function cbPoseTable(){
   el('cb1Need').textContent = CALB.poses.length && need.length ? 'still worth adding: '+need.join(' · ') : '';
 }
 
-/* ── earlier calibrations ── */
-function cbLoadedSummary(){
-  const L=CALB.loaded; if(!L){ el('cbLoadedVals').textContent=''; return; }
-  const f=v=>Array.isArray(v) ? '['+v.map(x=>Array.isArray(x)?'['+x.join(', ')+']':x).join(', ')+']' : (v ?? '—');
-  const a=L.accel||{}, m=L.mag||{};
-  el('cbLoadedVals').textContent =
-    'from the current calibration -- used by any step you do not redo, and kept in the new config.json:\n'+
-    '  accel  bias_g '+f(a.bias_g)+'   scale '+f(a.scale)+'   align_deg '+f(a.align_deg)+'\n'+
-    '  mag    axis_map '+f(m.axis_map)+'   hard_iron_uT '+f(m.hard_iron_uT)+'   align_deg '+f(m.align_deg)+'\n'+
-    '         soft_iron '+f(m.soft_iron);
-}
-/* The CAPTURED data -- poses, rolled positions, the magnetometer cloud -- as
-   one file, so an earlier calibration can be recomputed later without taking
-   every pose again: the raw data behind a calibration is kept, as with the
-   recordings themselves. */
-function cbCaptureFile(){
-  const cloudPts=[]; for(let i=0;i<pN;i++) cloudPts.push([P[i*3],P[i*3+1],P[i*3+2]].map(v=>+v.toFixed(3)));
-  return JSON.stringify({format:'borelogger-calibration-capture', version:1, saved:new Date().toISOString(),
-    device:el('brandName').textContent, axis_map:mapToStr(magMap), heading_axis:dbg.up,
-    poses:CALB.poses, rot:CALB.rot, cloud:cloudPts});
-}
-function cbLoadCapture(file){
-  const rd=new FileReader();
-  rd.onload=()=>{
-    let o; try{ o=JSON.parse(rd.result); }catch(e){ log('Not valid JSON: '+e.message,'err'); return; }
-    if(!o || o.format!=='borelogger-calibration-capture'){ log('That is not a saved calibration capture.','err'); return; }
-    const okPose=p=>p && Array.isArray(p.a) && p.a.length===3 && Array.isArray(p.m) && p.m.length===3;
-    CALB.poses=(o.poses||[]).filter(okPose); CALB.rot=(o.rot||[]).filter(okPose);
-    CALB.res1=CALB.res2=CALB.res4=null;
-    if(Array.isArray(o.cloud) && o.cloud.length){ clearMag(); for(const c of o.cloud) if(c.length===3) pushMag(c[0],c[1],c[2]); }
-    if(typeof o.axis_map==='string' && o.axis_map!==mapToStr(magMap) && parseMap(o.axis_map)){
-      el('inpMap').value=o.axis_map; el('inpMap').dispatchEvent(new Event('change'));
-      log('Axis mapping set to '+o.axis_map+', as when this data was captured','ok');
-    }
-    log('Loaded captured data from '+(o.device||'?')+' ('+(o.saved||'').slice(0,10)+'): '+CALB.poses.length+' poses, '+
-        CALB.rot.length+' rolled positions, '+(o.cloud?o.cloud.length:0)+' cloud points. Press Compute / Fit now in each step.','ok');
-    cbRender();
-  };
-  rd.readAsText(file);
-}
 
+function cbVerNewCfg(){ try{ return JSON.parse(el('cbJson').value); }catch(e){ return null; } }
+function cbVerOptions(){
+  const sel=el('cbVerSel'); if(!sel) return;
+  const rows=(calFiles && calFiles.done ? calFiles.rows.slice() : []).sort((a,b)=>calWhen(b.name).localeCompare(calWhen(a.name)));
+  const done=CALB.res1||CALB.res2||CALB.res3||CALB.res4;
+  const newLbl='New calibration'+(done ? ' (from the steps above, not saved yet)' : ' (no step done yet: same as the probe\'s current one)');
+  if(cbVer.sel!=='new' && !rows.some(r=>r.name===cbVer.sel) && !cbVer.files[cbVer.sel]) cbVer.sel='new';
+  const sig=newLbl+'|'+rows.map(r=>r.name).join('|')+'|'+cbVer.sel;
+  if(sig===cbVer.optSig) return; cbVer.optSig=sig;
+  const opts=[['new',newLbl]].concat(rows.map(r=>[r.name, 'Probe file: '+r.name]));
+  if(cbVer.sel!=='new' && !rows.some(r=>r.name===cbVer.sel)) opts.splice(1,0,[cbVer.sel,'Probe file: '+cbVer.sel]);
+  sel.replaceChildren(...opts.map(([v,t])=>{ const o=document.createElement('option'); o.value=v; o.textContent=t; return o; }));
+  sel.value=cbVer.sel;
+}
+function cbVerPick(name){
+  cbVer.sel=name||'new'; cbVer.optSig=''; cbVerOptions();
+  if(cbVer.sel!=='new' && !cbVer.files[cbVer.sel] && cbVer.reading!==cbVer.sel){
+    const want=cbVer.sel; cbVer.reading=want; cbVerifyRender();
+    calReadFile(want).then(t=>{ cbVer.files[want]=JSON.parse(t); })
+      .catch(e=>{ log('Could not read '+want+' for the check: '+e.message,'err'); if(cbVer.sel===want){ cbVer.sel='new'; cbVer.optSig=''; cbVerOptions(); } })
+      .finally(()=>{ if(cbVer.reading===want) cbVer.reading=null; cbVerifyRender(); });
+  }
+  cbVerifyRender();
+}
 function cbVerifyRender(){
-  const v=cbVerify();
+  cbVerOptions();
+  const isNew=cbVer.sel==='new', cfg=isNew ? cbVerNewCfg() : cbVer.files[cbVer.sel];
+  const note=el('cbVerNote');
+  if(!isNew && !cfg){ note.textContent='reading '+cbVer.sel+' from the probe…'; el('cbVerify').innerHTML=''; return; }
+  const done=CALB.res1||CALB.res2||CALB.res3||CALB.res4;
+  note.textContent = !cfg ? '' : isNew && !done ? 'calibrated column: the probe\'s current calibration values (no step done yet)' :
+    'calibrated column: '+(isNew ? 'the new calibration' : cbVer.sel)+
+    ' (device '+(cfg.device_id ?? '?')+', v'+(cfg.cal_version ?? '?')+(cfg.cal_date ? ', '+String(cfg.cal_date).slice(0,10) : '')+')';
+  const v=cbVerify(cfg);
   el('cbVerify').innerHTML = !v ? '<div class="covnote">waiting for live data</div>' :
     '<table class="cbtab"><tr><th></th><th>raw</th><th>calibrated</th><th>should be</th></tr>'+
     v.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td><b>'+r[2]+'</b></td><td class="covnote">'+r[3]+'</td></tr>').join('')+'</table>';
+}
+
+/* ── Health Check: one orientation panel (2D compass or 3D view) ── */
+function orientView(v){
+  v = v==='2d' ? '2d' : '3d';
+  el('scene3d').hidden = v!=='3d'; el('sceneCompass').hidden = v!=='2d';
+  el('btnView3d').classList.toggle('active', v==='3d'); el('btnView2d').classList.toggle('active', v==='2d');
+  el('btnView3d').setAttribute('aria-pressed', v==='3d'); el('btnView2d').setAttribute('aria-pressed', v==='2d');
+  try{ localStorage.setItem('bl.orientView', v); }catch(e){}
+  dirty = true;
+}
+el('btnView2d').onclick = () => orientView('2d');
+el('btnView3d').onclick = () => orientView('3d');
+orientView((()=>{ try{ return localStorage.getItem('bl.orientView'); }catch(e){ return null; } })() || '3d');
+
+/* ── Health Check: the probe's angle to gravity ──
+   The tube axis (the heading axis setting) against the measured gravity, from the
+   accelerometer alone: 0° hanging straight down, 90° flat, 180° upside down. The
+   calibrated value uses the probe's own calibration (bias, scale, tube alignment). */
+function tiltNow(){
+  const sl=samples.slice(-13).filter(s=>!s.health || (s.health[0]==='1' && s.health[2]==='1'));
+  if(sl.length<3) return null;
+  const {k,sg}=cbTubeAxis(), [p,q]=[0,1,2].filter(j=>j!==k);
+  const cfg=CALB.loaded, C=cbCorrFrom(cfg);
+  const ax0=[0,0,0]; ax0[k]=sg;
+  const ref=[0,0,0]; ref[k]=sg; ref[p]=Math.tan(C.r2[0]*CB_D2R); ref[q]=Math.tan(C.r2[1]*CB_D2R);
+  const one=s=>{ const a=[s.ax,s.ay,s.az]; return {raw:cbAngleBetween(a,ax0), cal:cbAngleBetween(a.map((v,i)=>(v-C.b[i])/C.s[i]),ref)}; };
+  const all=sl.map(one), mean=key=>all.reduce((t,x)=>t+x[key],0)/all.length;
+  const cal=mean('cal'), raw=mean('raw');
+  const sd=Math.sqrt(all.reduce((t,x)=>t+(x.cal-cal)**2,0)/all.length);
+  return {cal: cfg ? cal : raw, raw, sd, hasCal:!!cfg};
+}
+function drawTilt(){
+  const cv=el('tiltCv'); if(!cv || !cv.clientWidth) return;
+  const T=tiltNow();
+  if(!T){ for(const id of ['tVert','tHorz','tNear','tRaw','tSteady']) el(id).textContent='—'; }
+  else{
+    el('tVert').textContent=T.cal.toFixed(2)+'°';
+    el('tHorz').textContent=(90-T.cal).toFixed(2)+'°';
+    const near=[0,45,90,135,180].reduce((b,v)=>Math.abs(T.cal-v)<Math.abs(T.cal-b)?v:b,0), off=T.cal-near;
+    el('tNear').textContent=near+'° · off '+(off>=0?'+':'')+off.toFixed(2)+'°';
+    el('tNear').classList.toggle('ok', Math.abs(off)<0.5);
+    el('tRaw').textContent=T.hasCal ? T.raw.toFixed(2)+'°' : 'no probe calibration yet';
+    el('tSteady').textContent=(T.sd<0.15?'yes':'moving')+' (±'+T.sd.toFixed(2)+'°)';
+  }
+  const dpr=devicePixelRatio||1, w=cv.clientWidth, h=cv.clientHeight;
+  if(cv.width!==Math.round(w*dpr) || cv.height!==Math.round(h*dpr)){ cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); }
+  const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h);
+  const cx=w*0.42, cy=h*0.5, R=Math.min(w*0.45, h*0.42), mono=css('--mono')||'monospace';
+  const P=(deg,r)=>[cx+r*Math.sin(deg*CB_D2R), cy+r*Math.cos(deg*CB_D2R)];   // 0° straight down, 90° to the right
+  g.lineWidth=1; g.strokeStyle='#2a3a48'; g.beginPath(); g.arc(cx,cy,R,-Math.PI/2,Math.PI/2); g.stroke();
+  g.font='11px '+mono; g.textBaseline='middle';
+  for(let d=0; d<=180; d+=5){
+    const big=d%45===0, mid=d%15===0, [x1,y1]=P(d,R), [x2,y2]=P(d,R-(big?14:mid?8:4));
+    g.strokeStyle=big?'#8fa6b8':'#3c5060'; g.lineWidth=big?1.6:1;
+    g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke();
+    if(big){ const [tx,ty]=P(d,R+18); g.fillStyle='#8fa6b8'; g.textAlign='center'; g.fillText(d+'°',tx,ty); }
+  }
+  // gravity straight down, and the horizontal
+  g.setLineDash([4,4]); g.strokeStyle='#4b6274'; g.lineWidth=1;
+  g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx,cy+R); g.moveTo(cx,cy); g.lineTo(cx+R,cy); g.stroke(); g.setLineDash([]);
+  g.fillStyle='#5f7180'; g.textAlign='left'; g.fillText('g ↓', cx+6, cy+R-24);
+  if(T){
+    if(T.hasCal){ const [rx,ry]=P(T.raw,R-22); g.strokeStyle='#4b6274'; g.lineWidth=2; g.beginPath(); g.moveTo(cx,cy); g.lineTo(rx,ry); g.stroke(); }
+    const [px,py]=P(T.cal,R-22), col=css('--link')||'#5fb3e0';
+    g.strokeStyle=col; g.lineWidth=7; g.lineCap='round'; g.beginPath(); g.moveTo(cx,cy); g.lineTo(px,py); g.stroke(); g.lineCap='butt';
+    g.lineWidth=2; g.beginPath(); g.arc(cx,cy,R*0.28,Math.PI/2-T.cal*CB_D2R,Math.PI/2,false); g.stroke();
+    g.fillStyle=col; g.font='600 22px '+mono; g.textAlign='left';
+    const [lx,ly]=P(T.cal/2,R*0.42); g.fillText(T.cal.toFixed(1)+'°', lx+6, ly);
+  }
+  g.fillStyle='#48596a'; g.font='10px '+mono; g.textAlign='left';
+  g.fillText(T && T.hasCal ? 'bold: calibrated · thin: raw' : 'raw (no probe calibration yet)', 10, h-12);
 }
 
 /* ── bluetooth ───────────────────────────────────────────────────── */
@@ -6575,18 +6673,12 @@ function finishPoseCheck(){
 }
 
 /* device calibration controls */
-el('cbLoadCap').addEventListener('change', e => { if(e.target.files[0]) cbLoadCapture(e.target.files[0]); e.target.value=''; });
-el('cbSaveCap').onclick = () => {
-  const d=new Date().toISOString().slice(0,16).replace(/[:T]/g,'-');
-  cbDownload(cbCaptureFile(), 'calibration-capture-'+d+'.json');
-};
 el('cb1Table').addEventListener('click', e => {
   const i=e.target && e.target.dataset ? e.target.dataset.del : undefined;
   if(i===undefined) return;
   CALB.poses.splice(+i,1); CALB.res1=null;
   log('Removed pose '+(+i+1)+' -- press Compute again','ok'); cbRender();
 });
-el('cbRecCal').onclick = () => { if(el('btnRecCal').disabled) log('Connect to the board first.','err'); else el('btnRecCal').click(); };
 el('cb1Start').onclick = () => CALB.mode==='pose' ? cbStop() : cbStart('pose');
 el('cb2Start').onclick = () => CALB.mode==='rot' ? cbStop() : cbStart('rot');
 const cbNow = mode => { if(CALB.mode!==mode) cbStart(mode);
@@ -6760,6 +6852,7 @@ function calFrame(f){
   else if(t===0x66 && calSave){ const r = calSave; calSave = null; r({ok:f[1]===1, text:dec(f.slice(2))}); }
 }
 function renderCalFiles(){
+  cbVerOptions();
   const box = el('calFilesRows');
   if(!calFiles || !calFiles.done){
     box.innerHTML = '<div class="sessempty">'+(chCtrl ? 'Asking the probe…' : 'Connect to a probe to see its calibration files.')+'</div>';
@@ -6829,11 +6922,13 @@ async function calSaveToProbe(){
   await send(CMD.CAL_FINISH);
   const r = await answer;
   el('cbSaveProbe').disabled = !chCtrl;
-  if(r.ok){ msg('Saved on the probe as '+r.text+'. Earlier files are kept.'); log('Calibration saved on the probe as '+r.text,'ok'); calListRequest();
+  if(r.ok){ try{ cbVer.files[r.text]=JSON.parse(txt); }catch(e){} cbVerPick(r.text);
+    msg('Saved on the probe as '+r.text+'. Earlier files are kept.'); log('Calibration saved on the probe as '+r.text,'ok'); calListRequest();
   }
   else { msg('Not saved: '+r.text); log('The probe did not save the calibration: '+r.text,'err'); }
 }
 el('cbSaveProbe').onclick = calSaveToProbe;
+el('cbVerSel').addEventListener('change', e => cbVerPick(e.target.value));
 el('btnCalFilesRefresh').onclick = calListRequest;
 el('btnCalFilesUp').onclick = () => calSync(true);
 addEventListener('online', () => { inboxAsk(true); calSync(false); fitSyncSoon(); runSyncSoon(); devInfoSync(); });
