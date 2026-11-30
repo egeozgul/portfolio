@@ -177,38 +177,104 @@ body.drag .dropveil{ display:grid; }
 .tag{ font-size:11px; font-weight:500; padding:0 6px; border-radius:3px; background:var(--soft); color:var(--dim); }
 .tag.acc{ color:var(--accent); } .tag.inbox{ color:var(--warn); }
 .dbnone{ padding:6px 10px 10px; font-size:13px; color:var(--dim); }
+/* screen 1: dataset list */
+.lib{ min-height:100vh; }
+.libtop{ display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px 24px;
+  max-width:960px; margin:0 auto; padding:40px 24px 18px; }
+.libtop h1{ margin:0; font-family:var(--cond); font-weight:600; font-size:30px; line-height:1.1; }
+.libtop .what{ margin:6px 0 0; color:var(--dim); font-size:15px; }
+.libtop .who{ display:flex; align-items:center; gap:10px; }
+.libtop .who[hidden]{ display:none; }
+.libmain{ max-width:960px; margin:0 auto; padding:0 24px 56px; }
+.signin{ display:grid; gap:12px; max-width:380px; margin:28px 0; padding:22px 24px; background:var(--panel);
+  border:1px solid var(--rule); border-radius:10px; }
+.signin[hidden]{ display:none; }
+.signin h2{ margin:0; font-size:20px; }
+.signin .sub{ margin:-6px 0 2px; }
+.signin label{ display:grid; gap:4px; font-size:13px; color:var(--dim); }
+.signin input{ padding:8px 10px; border:1px solid var(--rule); border-radius:6px; background:var(--paper); color:var(--ink); }
+.signin .btn{ justify-content:center; padding:8px 12px; }
+.libbar{ display:flex; gap:8px; margin:6px 0 14px; }
+.libbar input{ flex:1; min-width:0; padding:9px 12px; border:1px solid var(--rule); border-radius:8px; background:var(--panel); color:var(--ink); font-size:15px; }
+.liblist .dbgrp{ position:static; background:none; padding:22px 2px 8px; font-size:12.5px; }
+.liblist .dbgrp:first-child{ padding-top:4px; }
+.liblist .dbitem{ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 14px;
+  border:1px solid var(--rule); border-radius:10px; background:var(--panel); padding:13px 16px; margin:0 0 8px;
+  transition:border-color .12s, box-shadow .12s; }
+.liblist .dbitem:hover, .liblist .dbitem:focus-visible{ background:var(--panel); border-color:var(--accent); box-shadow:0 1px 6px rgb(0 0 0 / .08); }
+.liblist .dbitem .t1{ font-size:16px; grid-column:1; }
+.liblist .dbitem .t2{ grid-column:1; font-size:13px; }
+.liblist .dbitem::after{ content:"›"; grid-column:2; grid-row:1 / span 2; font-size:26px; line-height:1; color:var(--dim); }
+.liblist .dbitem.on{ box-shadow:inset 3px 0 0 var(--accent); }
+.liblist .dbitem.on .t1::after{ content:"open"; }
+.liblist .dbitem.busy{ border-color:var(--accent); cursor:progress; }
+.liblist .dbitem.busy::after{ content:""; width:16px; height:16px; border:2px solid var(--rule); border-top-color:var(--accent);
+  border-radius:50%; animation:spin .8s linear infinite; }
+@keyframes spin{ to{ transform:rotate(360deg); } }
+.liblist .dbnone{ padding:4px 2px 8px; font-size:14px; }
+.libfoot{ margin:28px 0 0; padding-top:16px; border-top:1px solid var(--rule); color:var(--dim); font-size:14px; }
+.linkbtn{ border:0; background:none; padding:0; color:var(--accent); font-weight:600; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+/* screen 2: viewer header */
+.vtop{ align-items:center; }
+.vtop .back{ padding:7px 12px; }
+.vtop .vname{ flex:1 1 260px; min-width:0; }
+.vtop h1{ font-size:22px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.vtop .what{ margin-top:2px; font-size:13.5px; }
+details.dbcals{ margin:8px 0 0; }
+details.dbcals summary{ cursor:pointer; font-size:13.5px; font-weight:600; color:var(--accent); padding:4px 0; }
+details.dbcals summary small{ color:var(--dim); font-weight:400; }
+details.dbcals .dblist{ margin-top:6px; max-height:40vh; }
+@media (max-width: 600px){
+  .libtop{ padding:24px 16px 12px; } .libmain{ padding:0 16px 40px; }
+  .libtop h1{ font-size:25px; }
+  .vtop{ padding:12px 16px; } .vtop .btn:not(.back){ display:none; }
+}
 @media (prefers-reduced-motion: reduce){ *{ transition:none !important; } }
 </style>
 </head>
 <body>
 <div class="dropveil" aria-hidden="true">Drop recordings or calibration files</div>
-<header class="top">
-  <h1>Borehole survey viewer</h1>
-  <div class="what">Pick recordings from the office database (or open files), and compare them raw and calibrated.</div>
-  <button class="btn primary" id="btnOpen">Open recordings</button>
-  <button class="btn" id="btnCal">Add calibration</button>
+<!-- screen 1: the datasets to choose from -->
+<div id="libView" class="lib">
+  <header class="libtop">
+    <div class="brand"><h1>Borehole survey viewer</h1>
+      <p class="what">Choose a dataset to see its path in 3D, its angles and its quality.</p></div>
+    <div class="who" id="dbWhoBox" hidden><span class="dbwho" id="dbWho"></span>
+      <button class="btn small" id="dbOut" type="button">Sign out</button></div>
+  </header>
+  <main class="libmain">
+    <form class="signin" id="dbSignin" hidden autocomplete="on">
+      <h2>Sign in</h2>
+      <p class="sub">Use your portal staff login. You are asked once in this browser.</p>
+      <label>Email<input id="dbEmail" type="email" autocomplete="username" required></label>
+      <label>Password<input id="dbPass" type="password" autocomplete="current-password" required></label>
+      <button class="btn primary" id="dbGo" type="submit">Sign in</button>
+    </form>
+    <div id="dbWrap" hidden>
+      <div class="libbar">
+        <input id="dbQ" type="search" placeholder="Search project, bore, run, probe…" autocomplete="off" aria-label="Search the datasets">
+        <button class="btn" id="dbRefresh" type="button" title="Load the list again">Refresh</button>
+      </div>
+      <div class="liblist" id="dbList"></div>
+    </div>
+    <p class="status dbsay" id="dbStatus" role="status" aria-live="polite"></p>
+    <p class="libfoot">Have a file instead? <button class="linkbtn" id="btnOpen" type="button">Open a file from this device</button>
+      <span class="sub">(BoreLogger ZIP, session CSV or raw .bin; or drop it on this page)</span></p>
+  </main>
+</div>
+
+<!-- screen 2: the viewer -->
+<div id="viewView" hidden>
+<header class="top vtop">
+  <button class="btn back" id="btnBack" type="button" aria-label="Back to all datasets"><span aria-hidden="true">←</span> All datasets</button>
+  <div class="vname"><h1 id="vTitle">Dataset</h1><div class="what" id="vSub"></div></div>
+  <button class="btn" id="btnCal" type="button">Add calibration file</button>
   <input type="file" id="fileData" accept=".zip,.csv,.txt,.bin" multiple>
   <input type="file" id="fileCal" accept=".json,application/json" multiple>
 </header>
 
 <div class="layout">
 <aside>
-  <h2>Office database</h2>
-  <form class="dbbox" id="dbSignin" hidden autocomplete="on">
-    <label>Email (portal staff login)<input id="dbEmail" type="email" autocomplete="username" required></label>
-    <label>Password<input id="dbPass" type="password" autocomplete="current-password" required></label>
-    <div class="dbrow"><button class="btn primary small" id="dbGo" type="submit">Sign in</button>
-      <span class="sub">Asked once in this browser.</span></div>
-  </form>
-  <div class="dbbox" id="dbWrap" hidden>
-    <div class="dbrow"><span class="dbwho" id="dbWho"></span></div>
-    <input id="dbQ" type="search" placeholder="Search project, bore, run, probe…" autocomplete="off" aria-label="Search the collected runs">
-    <div class="dbrow"><button class="btn small" id="dbRefresh" type="button">Refresh</button>
-      <button class="btn small" id="dbOut" type="button">Sign out</button></div>
-    <div class="dblist" id="dbList"></div>
-  </div>
-  <p class="status" id="dbStatus" role="status" aria-live="polite"></p>
-
   <h2>Recordings</h2>
   <div class="listbar" id="dsBar" hidden>
     <button class="btn small" id="dsAll">Show all</button>
@@ -222,6 +288,11 @@ body.drag .dropveil{ display:grid; }
 
   <h2>Calibration</h2>
   <div id="calList"></div>
+  <details class="dbcals" id="dbCalBox">
+    <summary>Add from the office database <small id="dbCalCount"></small></summary>
+    <div class="dblist" id="dbCalList"></div>
+    <p class="status dbsay" id="dbCalStatus" role="status" aria-live="polite"></p>
+  </details>
   <div class="sub" id="calEmpty">No calibration loaded. Data is shown as recorded, with the board’s default magnetometer axis map (x,−y,−z).</div>
 
   <h2>Settings</h2>
@@ -303,11 +374,9 @@ body.drag .dropveil{ display:grid; }
 
 <main>
   <section class="empty" id="emptyState">
-    <h2>Choose a recording</h2>
-    <p>Pick one from the <b>Office database</b> list on the left: it is downloaded and shown here. Pick more to compare them.</p>
-    <p>Or open a BoreLogger export (ZIP), session CSVs or raw probe files (.bin), or drop them anywhere on this page.</p>
-    <p>Then add a calibration file (your <em>config.json</em> or a <em>run_N.json</em>) to see corrected inclination and azimuth.</p>
-    <p style="margin-top:18px"><button class="btn primary" id="btnOpen2">Open recordings</button></p>
+    <h2>Nothing to show</h2>
+    <p>No recording is loaded. Go back to the list of datasets and choose one.</p>
+    <p style="margin-top:18px"><button class="btn primary" id="btnOpen2" type="button">← All datasets</button></p>
   </section>
 
   <div id="workspace" hidden>
@@ -390,6 +459,7 @@ body.drag .dropveil{ display:grid; }
     <div class="plots" id="plots"></div>
   </div>
 </main>
+</div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.27.0/plotly.min.js"></script>
@@ -1874,6 +1944,7 @@ function renderMain(){
   const any = state.datasets.length>0;
   $('emptyState').hidden = any; $('workspace').hidden = !any;
   if(!any) return;
+  if($('viewView').hidden) return;          // drawn when the viewer is opened (Plotly needs a visible box)
   if(typeof Plotly === 'undefined'){ status('The plotting library did not load; check the connection and reload.', true); return; }
   const Ls = layers();
   const noCal = state.datasets.filter(d=>d.visible && !effectiveCal(d)).length;
@@ -2080,7 +2151,7 @@ const SB_KEY = (SB_LOCAL && QS.get('sbkey')) || 'sb_publishable_BPNyIbZKtELJ6x-w
 const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
 const lsSet = (k,v) => { try{ v==null ? localStorage.removeItem(k) : localStorage.setItem(k,v); }catch(e){} };
 const dbSess = () => { try{ return JSON.parse(lsGet('bsv-db')||'null'); }catch(e){ return null; } };
-function dbSay(msg, err){ const s=$('dbStatus'); s.textContent=msg||''; s.className='status'+(err?' err':''); }
+function dbSay(msg, err){ for(const s of document.querySelectorAll('.dbsay')){ s.textContent=msg||''; s.classList.toggle('err', !!err); } }
 async function dbAuth(body, grant){
   let r;
   try{ r = await fetch(SB+'/auth/v1/token?grant_type='+grant, {method:'POST', headers:{apikey:SB_KEY,'Content-Type':'application/json'}, body:JSON.stringify(body)}); }
@@ -2170,15 +2241,16 @@ function dbRender(){
       <span class="t2">${escH([it.client, it.project&&(it.project+(it.code?' ('+it.code+')':'')), it.bore&&('bore '+it.bore), it.stations&&(it.stations+' stations'), it.src==='inbox'&&it.code&&('job '+it.code),
         it.probe&&it.probe, it.stamp||fmtWhen(it.when), fmtKB(it.size)].filter(Boolean).join(' · '))}</span></button>`;
   const runs = dbItems.filter(i=>i.src==='run'&&hit(i)), inbox = dbItems.filter(i=>i.src==='inbox'&&hit(i)),
-        cals = dbItems.filter(i=>(i.src==='devcal'||i.src==='fieldcal')&&hit(i));
+        cals = dbItems.filter(i=>i.src==='devcal'||i.src==='fieldcal');
   $('dbList').innerHTML =
     `<div class="dbgrp">Runs<small>${runs.length}</small></div>`+
     (runs.length ? runs.map(row).join('') : `<div class="dbnone">${q?'No run matches.':'No runs with a raw file are visible to this login.'}</div>`)+
     `<div class="dbgrp">Waiting in probe inboxes<small>${inbox.length}</small></div>`+
-    (inbox.length ? inbox.map(row).join('') : `<div class="dbnone">${q?'No file matches.':'Empty: nothing uploaded from the field is waiting.'}</div>`)+
-    `<div class="dbgrp">Calibration files<small>${cals.length}</small></div>`+
-    (cals.length ? cals.map(row).join('') : `<div class="dbnone">${q?'No file matches.':'None yet: the logger app sends them from the probe by itself.'}</div>`);
-  for(const b of $('dbList').querySelectorAll('.dbitem')) b.onclick = () => dbOpen(dbItems.find(i=>i.key===b.dataset.k));
+    (inbox.length ? inbox.map(row).join('') : `<div class="dbnone">${q?'No file matches.':'Empty: nothing uploaded from the field is waiting.'}</div>`);
+  for(const b of $('dbList').querySelectorAll('.dbitem')) b.onclick = () => pickDataset(dbItems.find(i=>i.key===b.dataset.k), b);
+  $('dbCalCount').textContent = cals.length ? '('+cals.length+')' : '';
+  $('dbCalList').innerHTML = cals.length ? cals.map(row).join('') : '<div class="dbnone">None yet: the logger app sends them from the probe by itself.</div>';
+  for(const b of $('dbCalList').querySelectorAll('.dbitem')) b.onclick = () => dbOpen(dbItems.find(i=>i.key===b.dataset.k));
 }
 // the logger app's field fit (m_cal = W (m_raw - b), raw axes, uT) as this page's field iron
 function fieldFitFrom(o){
@@ -2282,9 +2354,10 @@ async function dbOpen(it){
 }
 function dbShow(){
   const s = dbSess();
-  $('dbSignin').hidden = !!s; $('dbWrap').hidden = !s;
-  $('dbWho').textContent = s ? 'Signed in as '+s.email : '';
-  if(!s){ $('dbList').innerHTML = ''; dbItems = []; return; }
+  $('dbSignin').hidden = !!s; $('dbWrap').hidden = !s; $('dbWhoBox').hidden = !s;
+  $('dbWho').textContent = s ? s.email : '';
+  if(!s){ $('dbList').innerHTML = ''; $('dbCalList').innerHTML = '<div class="dbnone">Sign in on the dataset list to add calibrations from the database.</div>';
+    $('dbCalCount').textContent = ''; dbItems = []; return; }
   if(!dbItems.length) dbLoadList().catch(e=>dbSay(e.message, true)); else dbRender();
 }
 $('dbSignin').onsubmit = async e => {
@@ -2297,13 +2370,57 @@ $('dbOut').onclick = () => { dbGen++; lsSet('bsv-db', null); dbLoaded.clear(); d
 $('dbRefresh').onclick = () => dbLoadList();
 $('dbQ').oninput = dbRender;
 
+/* ---------- the two screens: choose a dataset, then view it ----------
+   Choosing a dataset replaces what is loaded (calibrations stay), downloads it while the list shows
+   progress, then opens the viewer. Back (the button, or the browser's / phone's back) returns here. */
+let picking = false;
+function viewTitle(){
+  const ds = state.datasets.filter(d=>d.type!=='calibration'), d = ds[0] || state.datasets[0];
+  $('vTitle').textContent = d ? d.name.replace(/\.(csv|txt|bin)$/i,'') + (ds.length>1 ? ' + '+(ds.length-1)+' more' : '') : 'No recording';
+  $('vSub').textContent = d ? [d.started, d.meta && d.meta.source, d.n && d.n.toLocaleString()+' samples'].filter(Boolean).join(' · ') : '';
+  document.title = (d ? $('vTitle').textContent+' · ' : '')+'Borehole survey viewer';
+}
+function showViewer(push){
+  $('libView').hidden = true; $('viewView').hidden = false;
+  if(push && !(history.state && history.state.v)) history.pushState({v:1}, '', '#view');
+  viewTitle(); window.scrollTo(0, 0); refreshAll();
+}
+function showLibrary(){
+  $('viewView').hidden = true; $('libView').hidden = false;
+  document.title = 'Borehole survey viewer'; dbSay(''); dbRender(); window.scrollTo(0, 0);
+}
+function clearRecordings(){
+  state.datasets = []; cache.clear(); status('');
+  for(const [k, v] of [...dbLoaded]) if(!state.cals.some(c=>c.name===v) && !state.fieldCals.some(f=>f.srcKey===v)) dbLoaded.delete(k);
+}
+async function pickDataset(it, btn){
+  if(!it || picking) return;
+  const have = dbLoaded.get(it.key);
+  if(have && state.datasets.some(d=>d.key===have)){ showViewer(true); return; }   // the one already open
+  picking = true; if(btn) btn.classList.add('busy');
+  try{
+    clearRecordings();
+    await dbOpen(it);
+  } finally { picking = false; if(btn) btn.classList.remove('busy'); }
+  if(state.datasets.length){ dbSay(''); showViewer(true); }
+}
+async function openLocal(files){
+  if(!files || !files.length) return;
+  if(!$('libView').hidden) clearRecordings();
+  await openFiles(files);
+  if(state.datasets.length && !$('libView').hidden) showViewer(true); else if(!$('viewView').hidden) viewTitle();
+}
+$('btnBack').onclick = $('btnOpen2').onclick = () => { if(history.state && history.state.v) history.back(); else showLibrary(); };
+window.addEventListener('popstate', () => { if(history.state && history.state.v && state.datasets.length) showViewer(false); else showLibrary(); });
+if(location.hash === '#view') history.replaceState(null, '', location.pathname + location.search);
+
 /* ---------- wiring ---------- */
 loadSettings();
 setSeg('segX', state.xKey); setSeg('seg3d', state.view3d);
 renderChips();
-$('btnOpen').onclick = $('btnOpen2').onclick = () => $('fileData').click();
+$('btnOpen').onclick = () => $('fileData').click();
 $('btnCal').onclick = () => $('fileCal').click();
-$('fileData').onchange = e => { openFiles(e.target.files); e.target.value=''; };
+$('fileData').onchange = e => { const f = [...e.target.files]; e.target.value=''; openLocal(f); };
 $('fileCal').onchange = e => { openFiles(e.target.files); e.target.value=''; };
 $('segMode').onclick = e => { const b=e.target.closest('button'); if(b){ setMode(b.dataset.v); renderMain(); } };
 $('segX').onclick = e => { const b=e.target.closest('button'); if(b){ state.xKey=b.dataset.v; setSeg('segX',state.xKey); saveSettings(); renderPlots(layers()); } };
@@ -2364,7 +2481,7 @@ document.addEventListener('dragenter', e => { if(e.dataTransfer && [...e.dataTra
 document.addEventListener('dragleave', () => { if(--dragDepth<=0){ dragDepth=0; document.body.classList.remove('drag'); } });
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => { e.preventDefault(); dragDepth=0; document.body.classList.remove('drag');
-  if(e.dataTransfer && e.dataTransfer.files.length) openFiles(e.dataTransfer.files); });
+  if(e.dataTransfer && e.dataTransfer.files.length) openLocal([...e.dataTransfer.files]); });
 // theme changes recolour the plots
 if(window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => renderMain());
 loadCals();
