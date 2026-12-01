@@ -181,12 +181,12 @@ a.dbitem{ color:inherit; text-decoration:none; }
 /* screen 1: dataset list */
 .lib{ min-height:100vh; }
 .libtop{ display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px 24px;
-  max-width:960px; margin:0 auto; padding:40px 24px 18px; }
+  max-width:1240px; margin:0 auto; padding:40px 24px 18px; }
 .libtop h1{ margin:0; font-family:var(--cond); font-weight:600; font-size:30px; line-height:1.1; }
 .libtop .what{ margin:6px 0 0; color:var(--dim); font-size:15px; }
 .libtop .who{ display:flex; align-items:center; gap:10px; }
 .libtop .who[hidden]{ display:none; }
-.libmain{ max-width:960px; margin:0 auto; padding:0 24px 56px; }
+.libmain{ max-width:1240px; margin:0 auto; padding:0 24px 56px; }
 .signin{ display:grid; gap:12px; max-width:380px; margin:28px 0; padding:22px 24px; background:var(--panel);
   border:1px solid var(--rule); border-radius:10px; }
 .signin[hidden]{ display:none; }
@@ -221,15 +221,21 @@ a.dbitem{ color:inherit; text-decoration:none; }
 .libtable .c-st .tag + .tag{ margin-left:4px; }
 .libtable .c-proj{ max-width:280px; overflow:hidden; text-overflow:ellipsis; }
 .libtable td.c-when, .libtable td.c-size, .libtable td.c-probe{ color:var(--dim); }
-.libtable .c-size{ text-align:right; } .libtable th.c-size button{ justify-content:flex-end; }
+.libtable .c-size, .libtable .c-runs, .libtable .c-depth, .libtable .c-err, .libtable .c-dur{ text-align:right; font-variant-numeric:tabular-nums; }
+.libtable th.c-size button, .libtable th.c-runs button, .libtable th.c-depth button, .libtable th.c-err button, .libtable th.c-dur button{ justify-content:flex-end; }
+.libtable .errbad{ color:var(--bad); font-weight:600; }
+.libtable .errok{ color:#2E8B57; font-weight:600; }
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .libtable .errok{ color:#5CC98A; } }
+:root[data-theme="dark"] .libtable .errok{ color:#5CC98A; }
 .libtable .c-go{ width:28px; padding-left:0; color:var(--dim); text-align:center; }
 .libtable tr.dbitem .c-go::after{ content:"›"; font-size:20px; line-height:1; }
 .libtable tr.dbitem.busy .c-go::after{ content:""; display:inline-block; width:14px; height:14px; border:2px solid var(--rule); border-top-color:var(--accent);
   border-radius:50%; animation:spin .8s linear infinite; }
 .libtable tr.dbitem.busy{ cursor:progress; }
 @keyframes spin{ to{ transform:rotate(360deg); } }
-@media (max-width: 760px){ .libtable .c-proj, .libtable .c-probe, .libtable .c-runs .rn{ display:none; } }
-@media (max-width: 480px){ .libtable .c-bore, .libtable .c-st{ display:none; } .libtable td, .libtable thead th button{ padding-left:9px; padding-right:9px; } }
+@media (max-width: 1100px){ .libtable .c-size, .libtable .c-st{ display:none; } }
+@media (max-width: 760px){ .libtable .c-proj, .libtable .c-probe, .libtable .c-when{ display:none; } }
+@media (max-width: 480px){ .libtable .c-err{ display:none; } .libtable td, .libtable thead th button{ padding-left:9px; padding-right:9px; } }
 .libtable .dbnone{ padding:12px; font-size:14px; white-space:normal; }
 .libfoot{ margin:28px 0 0; padding-top:16px; border-top:1px solid var(--rule); color:var(--dim); font-size:14px; }
 .linkbtn{ border:0; background:none; padding:0; color:var(--accent); font-weight:600; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
@@ -2268,12 +2274,19 @@ function dbRender(){
   const boreOn = b => view.kind==='bore' && view.key===b.key && state.datasets.length>0;
   const boreRow = b => {
     const acc = b.runs.filter(r=>r.accepted).length, sts = [...new Set(b.runs.map(r=>r.status).filter(Boolean))];
-    const proj = [b.client, b.project&&(b.project+(b.code?' ('+b.code+')':''))].filter(Boolean).join(' · ');
-    const names = b.runs.map(r=>r.title).join(', ');
+    const job = [b.project, b.code].filter(Boolean).join(' · '), names = b.runs.map(r=>r.title).join(', ');
+    const F = boreFigures(b), wait = '<span class="nil" title="Measuring the runs…">…</span>';
+    const part = F.missing ? `<span class="nil" title="${F.missing} run(s) could not be read"> *</span>` : '';
+    const depthCell = !F.done ? wait : F.depth == null ? dash : `${(F.depth*3.28084).toFixed(0)} ft <span class="nil">${F.depth.toFixed(1)} m</span>${part}`;
+    const errCell = !F.done ? wait : F.err > 0 ? `<span class="errbad" title="Time with a sensor (IMU, pressure or compass) not answering">${fmtMS(F.err)}</span>${part}` : `<span class="errok">0</span>${part}`;
+    const durCell = !F.done ? wait : fmtMS(F.dur)+part;
     return `<tr class="dbitem${boreOn(b)?' on':''}" data-k="${escH(b.key)}">
       <td class="c-name"><a class="dslink" href="${escH(openHref('bore', b.id))}">${escH(b.title||'(no bore)')}</a></td>
-      <td class="c-proj" title="${escH(proj)}">${proj?escH(proj):dash}</td>
-      <td class="c-runs" title="${escH(names)}">${b.runs.length} <span class="nil">${b.runs.length===1?'run':'runs'}</span> <span class="rn">${escH(names)}</span></td>
+      <td class="c-proj" title="${escH([b.client, job].filter(Boolean).join(' · '))}">${job?escH(job):dash}</td>
+      <td class="c-runs" title="${escH(names)}">${b.runs.length}</td>
+      <td class="c-depth">${depthCell}</td>
+      <td class="c-err">${errCell}</td>
+      <td class="c-dur">${durCell}</td>
       <td class="c-st">${acc?`<span class="tag acc">${acc===b.runs.length?'accepted':acc+' accepted'}</span>`:''}${sts.map(t=>`<span class="tag">${escH(t)}</span>`).join('')||(acc?'':dash)}</td>
       <td class="c-when">${b.when?escH(fmtWhen(b.when)):dash}</td>
       <td class="c-size">${escH(fmtKB(b.size))||dash}</td>
@@ -2294,14 +2307,15 @@ function dbRender(){
   };
   $('dbList').innerHTML =
     `<h2 class="libh">Bores<small>${bores.length}</small></h2>`+
-    table('bores', [['name','Bore'],['proj','Project'],['runs','Runs'],['st','Status'],['when','Last recorded'],['size','Size']], bores, boreRow,
+    table('bores', [['name','Bore'],['proj','Job'],['runs','Datasets'],['depth','Max depth'],['err','Errors'],['dur','Duration'],['st','Status'],['when','Last recorded'],['size','Size']], bores, boreRow,
           q?'No bore matches.':'No runs with a raw file are visible to this login.')+
     `<h2 class="libh">Waiting in probe inboxes<small>${inbox.length}</small><span class="sub">uploaded from the field, not on a bore yet</span></h2>`+
     table('inbox', [['name','File'],['proj','Job'],['probe','Probe'],['when','Recorded'],['size','Size']], inbox, fileRow,
           q?'No file matches.':'Empty: nothing uploaded from the field is waiting.');
   for(const b of $('dbList').querySelectorAll('th button')) b.onclick = () => {
     const t = b.dataset.t, k = b.dataset.sort, so = libSort[t];
-    libSort[t] = {k, dir: so.k===k ? -so.dir : (k==='when'||k==='size'||k==='runs' ? -1 : 1)}; dbRender(); };
+    libSort[t] = {k, dir: so.k===k ? -so.dir : (['when','size','runs','depth','err','dur'].includes(k) ? -1 : 1)}; dbRender(); };
+  sumWant(bores.flatMap(b=>b.runs));
   for(const tr of $('dbList').querySelectorAll('tr.dbitem')){
     const a = tr.querySelector('a.dslink'), k = tr.dataset.k;
     tr.onclick = e => {
@@ -2395,6 +2409,7 @@ async function dbOpen(it){
         dbSay('Downloading '+it.filename+'… '+Math.min(100, Math.round(got/it.size*100))+'%'); }
       const u = new Uint8Array(got); let o = 0; for(const p of parts){ u.set(p,o); o += p.length; } buf = u.buffer;
     } else buf = await r.arrayBuffer();
+    if(/\.bin$/i.test(it.filename) && !getSummary(it)) noteSummary(it, buf);
     const before = new Set(state.datasets.map(d=>d.key));
     if(/\.(zip|csv|txt)$/i.test(it.filename)) await openFiles([new File([buf], it.filename)]);
     else {
@@ -2444,10 +2459,77 @@ const SORT_KEY = {
   name: i => String(i.title||'').toLowerCase(), probe: i => String(i.probe||'').toLowerCase(),
   st: i => i.runs ? i.runs.filter(r=>r.accepted).length : 0, runs: i => i.runs ? i.runs.length : 0,
   proj: i => String(i.runs ? [i.client,i.project].filter(Boolean).join(' ') : i.code||'').toLowerCase(),
-  when: i => Date.parse(i.when) || 0, size: i => i.size || 0 };
+  when: i => Date.parse(i.when) || 0, size: i => i.size || 0,
+  depth: i => i.runs ? (boreFigures(i).depth ?? -1) : -1, err: i => i.runs ? boreFigures(i).err : 0, dur: i => i.runs ? boreFigures(i).dur : 0 };
 function sortLib(t, list){
   const so = libSort[t], f = SORT_KEY[so.k] || SORT_KEY.when, d = so.dir;
   return list.slice().sort((a, b) => { const x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * d || String(a.title).localeCompare(String(b.title)); });
+}
+/* ---------- per-run figures for the table: max depth, time with sensor errors, duration ----------
+   Worked out from each run's raw file (the database does not keep them), once per file: kept in this
+   browser (a stored file never changes), so later visits are instant. A file opened in the viewer is
+   measured from the copy already downloaded. Two downloads at a time, in the background. */
+const SUM_V = 1;
+function summaryFromBin(buf){
+  const dv = new DataView(buf), n = Math.floor(buf.byteLength/REC);
+  if(n < 2) return null;
+  const t = i => dv.getUint32(i*REC, true), t0 = t(0), t1 = t(n-1);
+  const dts = []; for(let i = 1; i < n && dts.length < 2000; i++) dts.push(t(i) - t(i-1));
+  dts.sort((a,b)=>a-b); const per = Math.max(1, dts[dts.length>>1] || 38);
+  let bad = 0; const P = [];
+  for(let i = 0; i < n; i++){
+    const b = i*REC, gx = dv.getInt16(b+10,true), pr = dv.getInt32(b+16,true), mx = dv.getInt16(b+22,true);
+    if(gx === -32768 || pr === -1 || mx === -32768) bad++;     // the probe marks a sensor that did not answer
+    if(pr !== -1) P.push([t(i), pr/PRESS_DIV]);                 // hPa
+  }
+  let depth = null;
+  if(P.length > 10){
+    const first = P.filter(q => q[0] <= P[0][0] + 5000).map(q=>q[1]).sort((a,b)=>a-b), p0 = first[first.length>>1];
+    const w = Math.max(1, Math.round(500/per)); let sum = 0, mx = -Infinity;            // 0.5 s average against spikes
+    for(let i = 0; i < P.length; i++){ sum += P[i][1]; if(i >= w) sum -= P[i-w][1]; if(i >= w-1) mx = Math.max(mx, sum/w); }
+    depth = Math.max(0, (mx - p0)*100/(1000*G0));             // m of fresh water
+  }
+  return {v:SUM_V, depth, dur:(t1 - t0)/1000, err:bad*per/1000, n};
+}
+const sumKey = it => 'bsv-sum:'+(it.path||it.key);
+function getSummary(it){ try{ const o = JSON.parse(lsGet(sumKey(it))||'null'); return o && o.v===SUM_V ? o : null; }catch(e){ return null; } }
+function noteSummary(it, buf){ try{ const o = summaryFromBin(buf); if(o){ lsSet(sumKey(it), JSON.stringify(o)); sumRerender(); } }catch(e){} }
+const sumFailed = new Set(), sumQueue = []; let sumBusy = 0, sumTimer = null;
+function sumRerender(){ clearTimeout(sumTimer); sumTimer = setTimeout(() => { if(!$('libView').hidden) dbRender(); }, 250); }
+function sumWant(runs){
+  for(const r of runs) if(/\.bin$/i.test(r.filename||'') && !getSummary(r) && !sumFailed.has(r.key) && !sumQueue.includes(r)) sumQueue.push(r);
+  sumPump();
+}
+async function sumPump(){
+  while(sumBusy < 2 && sumQueue.length){
+    const r = sumQueue.shift(); sumBusy++;
+    (async () => {
+      try{
+        const res = await dbFetch('/storage/v1/object/'+r.bucket+'/'+r.path.split('/').map(encodeURIComponent).join('/'));
+        if(!res.ok) throw new Error('HTTP '+res.status);
+        noteSummary(r, await res.arrayBuffer());
+        if(!getSummary(r)) sumFailed.add(r.key);
+      }catch(e){ sumFailed.add(r.key); sumRerender(); }
+      finally{ sumBusy--; sumPump(); }
+    })();
+  }
+}
+// a bore's figures: deepest run, errors and durations added up; null while any run is still being measured
+function boreFigures(b){
+  let depth = null, dur = 0, err = 0, pending = 0, missing = 0;
+  for(const r of b.runs){
+    const o = getSummary(r);
+    if(!o){ if(sumFailed.has(r.key) || !/\.bin$/i.test(r.filename||'')) missing++; else pending++; continue; }
+    if(o.depth != null) depth = Math.max(depth ?? 0, o.depth);
+    dur += o.dur; err += o.err;
+  }
+  return {depth, dur, err, pending, missing, done: pending===0 && missing < b.runs.length};
+}
+// 125 s -> "2m 05s"; an hour or more -> "1h 02m"
+function fmtMS(sec){
+  const s = Math.round(sec||0);
+  if(s >= 3600) return Math.floor(s/3600)+'h '+String(Math.floor(s%3600/60)).padStart(2,'0')+'m';
+  return s >= 60 ? Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s' : s+'s';
 }
 // one bore = every run with a raw file on it
 function boreList(){
