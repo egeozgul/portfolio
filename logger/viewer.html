@@ -2292,13 +2292,18 @@ function dbRender(){
       <td class="c-size">${escH(fmtKB(b.size))||dash}</td>
       <td class="c-go" aria-hidden="true"></td></tr>`;
   };
-  const fileRow = it => `<tr class="dbitem${view.kind==='file'&&view.key===it.key&&state.datasets.length?' on':''}" data-k="${escH(it.key)}">
-      <td class="c-name"><a class="dslink" href="${escH(openHref('open', it.key))}">${escH(it.title)}</a> <span class="tag inbox">inbox</span></td>
-      <td class="c-proj">${it.code?'job '+escH(it.code):dash}</td>
-      <td class="c-probe">${it.probe?escH(it.probe):dash}</td>
+  const fileRow = it => {
+    const o = getSummary(it), bn = boreOfNote(it.title), wait = '<span class="nil" title="Measuring the file…">…</span>';
+    const unread = sumFailed.has(it.key) || !/\.bin$/i.test(it.filename||'');
+    const depthCell = o ? (o.depth == null ? dash : `${(o.depth*3.28084).toFixed(0)} ft <span class="nil">${o.depth.toFixed(1)} m</span>`) : unread ? dash : wait;
+    const errCell = o ? (o.err > 0 ? `<span class="errbad" title="Time with a sensor (IMU, pressure or compass) not answering">${fmtMS(o.err)}</span>` : '<span class="errok">0</span>') : unread ? dash : wait;
+    return `<tr class="dbitem${view.kind==='file'&&view.key===it.key&&state.datasets.length?' on':''}" data-k="${escH(it.key)}">
+      <td class="c-name" title="${escH([it.title, it.code&&('job '+it.code), it.probe, fmtKB(it.size)].filter(Boolean).join(' · '))}"><a class="dslink" href="${escH(openHref('open', it.key))}">${escH(bn.bore)}</a>${bn.run?` <span class="nil">${escH(bn.run)}</span>`:''}</td>
+      <td class="c-depth">${depthCell}</td>
+      <td class="c-err">${errCell}</td>
       <td class="c-when">${escH(it.stamp||fmtWhen(it.when))||dash}</td>
-      <td class="c-size">${escH(fmtKB(it.size))||dash}</td>
       <td class="c-go" aria-hidden="true"></td></tr>`;
+  };
   const table = (id, cols, list, rowFn, none) => {
     const so = libSort[id];
     const head = cols.map(([k,t]) => `<th class="c-${k}" aria-sort="${so.k===k?(so.dir>0?'ascending':'descending'):'none'}"><button type="button" data-t="${id}" data-sort="${k}">${t}<span class="arr" aria-hidden="true">${so.k===k?(so.dir>0?'▲':'▼'):''}</span></button></th>`).join('')+'<th class="c-go"></th>';
@@ -2310,12 +2315,12 @@ function dbRender(){
     table('bores', [['name','Bore'],['proj','Job'],['runs','Datasets'],['depth','Max depth'],['err','Errors'],['dur','Duration'],['st','Status'],['when','Last recorded'],['size','Size']], bores, boreRow,
           q?'No bore matches.':'No runs with a raw file are visible to this login.')+
     `<h2 class="libh">Waiting in probe inboxes<small>${inbox.length}</small><span class="sub">uploaded from the field, not on a bore yet</span></h2>`+
-    table('inbox', [['name','File'],['proj','Job'],['probe','Probe'],['when','Recorded'],['size','Size']], inbox, fileRow,
+    table('inbox', [['name','Bore'],['depth','Max depth'],['err','Errors'],['when','Recorded']], inbox, fileRow,
           q?'No file matches.':'Empty: nothing uploaded from the field is waiting.');
   for(const b of $('dbList').querySelectorAll('th button')) b.onclick = () => {
     const t = b.dataset.t, k = b.dataset.sort, so = libSort[t];
     libSort[t] = {k, dir: so.k===k ? -so.dir : (['when','size','runs','depth','err','dur'].includes(k) ? -1 : 1)}; dbRender(); };
-  sumWant(bores.flatMap(b=>b.runs));
+  sumWant(bores.flatMap(b=>b.runs).concat(inbox));
   for(const tr of $('dbList').querySelectorAll('tr.dbitem')){
     const a = tr.querySelector('a.dslink'), k = tr.dataset.k;
     tr.onclick = e => {
@@ -2456,11 +2461,12 @@ let picking = false;
 let libSort = {bores:{k:'when', dir:-1}, inbox:{k:'when', dir:-1}};
 let view = {kind:null, key:null};               // what the viewer shows: a bore (all its runs) or one file
 const SORT_KEY = {
-  name: i => String(i.title||'').toLowerCase(), probe: i => String(i.probe||'').toLowerCase(),
+  name: i => String(i.runs ? i.title : boreOfNote(i.title).bore||'').toLowerCase(), probe: i => String(i.probe||'').toLowerCase(),
   st: i => i.runs ? i.runs.filter(r=>r.accepted).length : 0, runs: i => i.runs ? i.runs.length : 0,
   proj: i => String(i.runs ? [i.client,i.project].filter(Boolean).join(' ') : i.code||'').toLowerCase(),
   when: i => Date.parse(i.when) || 0, size: i => i.size || 0,
-  depth: i => i.runs ? (boreFigures(i).depth ?? -1) : -1, err: i => i.runs ? boreFigures(i).err : 0, dur: i => i.runs ? boreFigures(i).dur : 0 };
+  depth: i => i.runs ? (boreFigures(i).depth ?? -1) : ((getSummary(i)||{}).depth ?? -1),
+  err: i => i.runs ? boreFigures(i).err : ((getSummary(i)||{}).err || 0), dur: i => i.runs ? boreFigures(i).dur : ((getSummary(i)||{}).dur || 0) };
 function sortLib(t, list){
   const so = libSort[t], f = SORT_KEY[so.k] || SORT_KEY.when, d = so.dir;
   return list.slice().sort((a, b) => { const x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * d || String(a.title).localeCompare(String(b.title)); });
@@ -2524,6 +2530,11 @@ function boreFigures(b){
     dur += o.dur; err += o.err;
   }
   return {depth, dur, err, pending, missing, done: pending===0 && missing < b.runs.length};
+}
+// the logger app names a run <bore>-R<run>, with " T<tube>" for tube 2 to 4; any other note is shown as it is
+function boreOfNote(note){
+  const m = /^(.+?)-R(\d+)(?:[ _-]?T(\d+))?$/i.exec(String(note||'').trim());
+  return m ? {bore:m[1], run:'R'+m[2]+(m[3] ? ' T'+m[3] : '')} : {bore:String(note||''), run:''};
 }
 // 125 s -> "2m 05s"; an hour or more -> "1h 02m"
 function fmtMS(sec){
