@@ -167,6 +167,7 @@ body.drag .dropveil{ display:grid; }
 .dbgrp{ font-family:var(--cond); font-weight:600; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim);
   padding:8px 10px 4px; position:sticky; top:0; background:var(--paper); }
 .dbgrp small{ font-family:var(--font); font-weight:400; letter-spacing:0; text-transform:none; margin-left:4px; }
+a.dbitem{ color:inherit; text-decoration:none; }
 .dbitem{ display:block; width:100%; text-align:left; border:0; border-top:1px solid var(--rule); background:transparent;
   padding:7px 10px; cursor:pointer; }
 .dbitem:hover, .dbitem:focus-visible{ background:var(--soft); }
@@ -196,22 +197,40 @@ body.drag .dropveil{ display:grid; }
 .signin .btn{ justify-content:center; padding:8px 12px; }
 .libbar{ display:flex; gap:8px; margin:6px 0 14px; }
 .libbar input{ flex:1; min-width:0; padding:9px 12px; border:1px solid var(--rule); border-radius:8px; background:var(--panel); color:var(--ink); font-size:15px; }
-.liblist .dbgrp{ position:static; background:none; padding:22px 2px 8px; font-size:12.5px; }
-.liblist .dbgrp:first-child{ padding-top:4px; }
-.liblist .dbitem{ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 14px;
-  border:1px solid var(--rule); border-radius:10px; background:var(--panel); padding:13px 16px; margin:0 0 8px;
-  transition:border-color .12s, box-shadow .12s; }
-.liblist .dbitem:hover, .liblist .dbitem:focus-visible{ background:var(--panel); border-color:var(--accent); box-shadow:0 1px 6px rgb(0 0 0 / .08); }
-.liblist .dbitem .t1{ font-size:16px; grid-column:1; }
-.liblist .dbitem .t2{ grid-column:1; font-size:13px; }
-.liblist .dbitem::after{ content:"›"; grid-column:2; grid-row:1 / span 2; font-size:26px; line-height:1; color:var(--dim); }
-.liblist .dbitem.on{ box-shadow:inset 3px 0 0 var(--accent); }
-.liblist .dbitem.on .t1::after{ content:"open"; }
-.liblist .dbitem.busy{ border-color:var(--accent); cursor:progress; }
-.liblist .dbitem.busy::after{ content:""; width:16px; height:16px; border:2px solid var(--rule); border-top-color:var(--accent);
+.libwrap{ max-height:60vh; overflow:auto; border:1px solid var(--rule); border-radius:10px; background:var(--panel); }
+.libtable{ width:100%; border-collapse:separate; border-spacing:0; font-size:14px; }
+.libtable thead th{ position:sticky; top:0; z-index:2; background:var(--panel); text-align:left; padding:0; border-bottom:1px solid var(--rule); white-space:nowrap; }
+.libtable thead th button{ display:flex; align-items:center; gap:4px; width:100%; border:0; background:none; cursor:pointer; padding:10px 12px;
+  font:600 11.5px/1 var(--font); letter-spacing:.06em; text-transform:uppercase; color:var(--dim); }
+.libtable thead th button:hover{ color:var(--ink); }
+.libtable thead th[aria-sort="ascending"] button, .libtable thead th[aria-sort="descending"] button{ color:var(--accent); }
+.libtable .arr{ font-size:9px; }
+.libtable td{ padding:8px 12px; border-top:1px solid var(--soft); white-space:nowrap; vertical-align:middle; }
+.libh{ display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; margin:26px 0 10px; font-family:var(--cond); font-weight:600; font-size:19px; }
+.libh:first-child{ margin-top:6px; }
+.libh small{ font-family:var(--font); font-weight:500; font-size:13px; color:var(--dim); }
+.libh .sub{ font-family:var(--font); font-weight:400; }
+.libtable .c-runs .rn{ color:var(--dim); font-size:12.5px; margin-left:6px; max-width:220px; display:inline-block; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
+.libtable tr.dbitem{ display:table-row; width:auto; border:0; padding:0; background:none; cursor:pointer; }
+.libtable tr.dbitem:hover td{ background:var(--soft); }
+.libtable tr.dbitem.on td:first-child{ box-shadow:inset 3px 0 0 var(--accent); }
+.libtable tr.dbitem.on .dslink::after{ content:"open"; margin-left:8px; font-size:11px; font-weight:500; color:var(--accent); }
+.libtable .dslink{ font-weight:600; color:var(--ink); text-decoration:none; }
+.libtable .dslink:hover, .libtable .dslink:focus-visible{ color:var(--accent); text-decoration:underline; text-underline-offset:3px; }
+.libtable .nil{ color:var(--dim); font-weight:400; }
+.libtable .c-st .tag + .tag{ margin-left:4px; }
+.libtable .c-proj{ max-width:280px; overflow:hidden; text-overflow:ellipsis; }
+.libtable td.c-when, .libtable td.c-size, .libtable td.c-probe{ color:var(--dim); }
+.libtable .c-size{ text-align:right; } .libtable th.c-size button{ justify-content:flex-end; }
+.libtable .c-go{ width:28px; padding-left:0; color:var(--dim); text-align:center; }
+.libtable tr.dbitem .c-go::after{ content:"›"; font-size:20px; line-height:1; }
+.libtable tr.dbitem.busy .c-go::after{ content:""; display:inline-block; width:14px; height:14px; border:2px solid var(--rule); border-top-color:var(--accent);
   border-radius:50%; animation:spin .8s linear infinite; }
+.libtable tr.dbitem.busy{ cursor:progress; }
 @keyframes spin{ to{ transform:rotate(360deg); } }
-.liblist .dbnone{ padding:4px 2px 8px; font-size:14px; }
+@media (max-width: 760px){ .libtable .c-proj, .libtable .c-probe, .libtable .c-runs .rn{ display:none; } }
+@media (max-width: 480px){ .libtable .c-bore, .libtable .c-st{ display:none; } .libtable td, .libtable thead th button{ padding-left:9px; padding-right:9px; } }
+.libtable .dbnone{ padding:12px; font-size:14px; white-space:normal; }
 .libfoot{ margin:28px 0 0; padding-top:16px; border-top:1px solid var(--rule); color:var(--dim); font-size:14px; }
 .linkbtn{ border:0; background:none; padding:0; color:var(--accent); font-weight:600; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
 /* screen 2: viewer header */
@@ -238,7 +257,7 @@ details.dbcals .dblist{ margin-top:6px; max-height:40vh; }
 <div id="libView" class="lib">
   <header class="libtop">
     <div class="brand"><h1>Borehole survey viewer</h1>
-      <p class="what">Choose a dataset to see its path in 3D, its angles and its quality.</p></div>
+      <p class="what">Choose a bore to see all its runs in 3D: paths, angles and quality.</p></div>
     <div class="who" id="dbWhoBox" hidden><span class="dbwho" id="dbWho"></span>
       <button class="btn small" id="dbOut" type="button">Sign out</button></div>
   </header>
@@ -2189,7 +2208,8 @@ async function dbLoadList(){
     const sr = await dbJson('/rest/v1/rpc/staff_runs', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'}) || {};
     const bucket = sr.bucket || 'raw-recordings';
     for(const r of (sr.runs||[])) for(const f of (r.files||[])){
-      items.push({key:'run:'+r.id+':'+f.path, src:'run', title:r.run||f.name, bore:r.bore||'', project:r.project||'', code:r.project_code||'',
+      items.push({key:'run:'+r.id+':'+f.path, src:'run', title:r.run||f.name, bore:r.bore||'', boreId:r.bore_id || [r.project_id||r.project||'', r.bore||''].join('/'),
+        project:r.project||'', code:r.project_code||'',
         client:r.client||'', status:r.status, accepted:r.accepted, stations:r.stations, when:r.field_started_at||r.created_at,
         size:f.bytes, bucket, path:f.path, filename:f.name});
     }
@@ -2227,29 +2247,72 @@ async function dbLoadList(){
   dbItems = items;
   dbSay(problems.length ? 'Could not read '+problems.join('; ')+'.' : '', problems.length > 0);
   dbRender();
+  openFromUrl();
 }
 function dbRender(){
   const q = ($('dbQ').value||'').trim().toLowerCase();
   const hit = it => !q || [it.title,it.bore,it.project,it.code,it.client,it.probe,it.filename,it.status,it.src==='devcal'?'device calibration':it.src==='fieldcal'?'field calibration':''].join(' ').toLowerCase().includes(q);
   const on = it => dbLoaded.has(it.key) && (state.datasets.some(d=>d.key===dbLoaded.get(it.key)) ||
     state.cals.some(c=>c.name===dbLoaded.get(it.key)) || state.fieldCals.some(f=>f.srcKey===dbLoaded.get(it.key)));
-  const row = it => `<button class="dbitem${on(it)?' on':''}" data-k="${escH(it.key)}" type="button">
+  const row = (it, link) => `<${link?'a':'button'} class="dbitem${on(it)?' on':''}" data-k="${escH(it.key)}" ${link?`href="${escH(openHref(it))}"`:'type="button"'}>
       <span class="t1">${escH(it.title)}${it.src==='run' ? (it.accepted?'<span class="tag acc">accepted</span>':'')+(it.status?`<span class="tag">${escH(it.status)}</span>`:'')
                                        : it.src==='devcal' ? '<span class="tag">device calibration</span>'
                                        : it.src==='fieldcal' ? '<span class="tag">field calibration</span>'+(it.content==null && it.hasTumble ? '<span class="tag">raw tumble only</span>' : it.hasTumble ? '<span class="tag">+ raw tumble</span>' : '')
                                        : '<span class="tag inbox">inbox</span>'}</span>
       <span class="t2">${escH([it.client, it.project&&(it.project+(it.code?' ('+it.code+')':'')), it.bore&&('bore '+it.bore), it.stations&&(it.stations+' stations'), it.src==='inbox'&&it.code&&('job '+it.code),
-        it.probe&&it.probe, it.stamp||fmtWhen(it.when), fmtKB(it.size)].filter(Boolean).join(' · '))}</span></button>`;
-  const runs = dbItems.filter(i=>i.src==='run'&&hit(i)), inbox = dbItems.filter(i=>i.src==='inbox'&&hit(i)),
+        it.probe&&it.probe, it.stamp||fmtWhen(it.when), fmtKB(it.size)].filter(Boolean).join(' · '))}</span></${link?'a':'button'}>`;
+  const bores = sortLib('bores', boreList().filter(b => !q || b.runs.some(hit) || [b.title,b.project,b.code,b.client].join(' ').toLowerCase().includes(q))),
+        inbox = sortLib('inbox', dbItems.filter(i=>i.src==='inbox'&&hit(i))),
         cals = dbItems.filter(i=>i.src==='devcal'||i.src==='fieldcal');
+  const dash = '<span class="nil">–</span>';
+  const boreOn = b => view.kind==='bore' && view.key===b.key && state.datasets.length>0;
+  const boreRow = b => {
+    const acc = b.runs.filter(r=>r.accepted).length, sts = [...new Set(b.runs.map(r=>r.status).filter(Boolean))];
+    const proj = [b.client, b.project&&(b.project+(b.code?' ('+b.code+')':''))].filter(Boolean).join(' · ');
+    const names = b.runs.map(r=>r.title).join(', ');
+    return `<tr class="dbitem${boreOn(b)?' on':''}" data-k="${escH(b.key)}">
+      <td class="c-name"><a class="dslink" href="${escH(openHref('bore', b.id))}">${escH(b.title||'(no bore)')}</a></td>
+      <td class="c-proj" title="${escH(proj)}">${proj?escH(proj):dash}</td>
+      <td class="c-runs" title="${escH(names)}">${b.runs.length} <span class="nil">${b.runs.length===1?'run':'runs'}</span> <span class="rn">${escH(names)}</span></td>
+      <td class="c-st">${acc?`<span class="tag acc">${acc===b.runs.length?'accepted':acc+' accepted'}</span>`:''}${sts.map(t=>`<span class="tag">${escH(t)}</span>`).join('')||(acc?'':dash)}</td>
+      <td class="c-when">${b.when?escH(fmtWhen(b.when)):dash}</td>
+      <td class="c-size">${escH(fmtKB(b.size))||dash}</td>
+      <td class="c-go" aria-hidden="true"></td></tr>`;
+  };
+  const fileRow = it => `<tr class="dbitem${view.kind==='file'&&view.key===it.key&&state.datasets.length?' on':''}" data-k="${escH(it.key)}">
+      <td class="c-name"><a class="dslink" href="${escH(openHref('open', it.key))}">${escH(it.title)}</a> <span class="tag inbox">inbox</span></td>
+      <td class="c-proj">${it.code?'job '+escH(it.code):dash}</td>
+      <td class="c-probe">${it.probe?escH(it.probe):dash}</td>
+      <td class="c-when">${escH(it.stamp||fmtWhen(it.when))||dash}</td>
+      <td class="c-size">${escH(fmtKB(it.size))||dash}</td>
+      <td class="c-go" aria-hidden="true"></td></tr>`;
+  const table = (id, cols, list, rowFn, none) => {
+    const so = libSort[id];
+    const head = cols.map(([k,t]) => `<th class="c-${k}" aria-sort="${so.k===k?(so.dir>0?'ascending':'descending'):'none'}"><button type="button" data-t="${id}" data-sort="${k}">${t}<span class="arr" aria-hidden="true">${so.k===k?(so.dir>0?'▲':'▼'):''}</span></button></th>`).join('')+'<th class="c-go"></th>';
+    return `<div class="libwrap"><table class="libtable" id="tbl-${id}"><thead><tr>${head}</tr></thead><tbody>`+
+      (list.length ? list.map(rowFn).join('') : `<tr class="none"><td colspan="${cols.length+1}" class="dbnone">${none}</td></tr>`)+'</tbody></table></div>';
+  };
   $('dbList').innerHTML =
-    `<div class="dbgrp">Runs<small>${runs.length}</small></div>`+
-    (runs.length ? runs.map(row).join('') : `<div class="dbnone">${q?'No run matches.':'No runs with a raw file are visible to this login.'}</div>`)+
-    `<div class="dbgrp">Waiting in probe inboxes<small>${inbox.length}</small></div>`+
-    (inbox.length ? inbox.map(row).join('') : `<div class="dbnone">${q?'No file matches.':'Empty: nothing uploaded from the field is waiting.'}</div>`);
-  for(const b of $('dbList').querySelectorAll('.dbitem')) b.onclick = () => pickDataset(dbItems.find(i=>i.key===b.dataset.k), b);
+    `<h2 class="libh">Bores<small>${bores.length}</small></h2>`+
+    table('bores', [['name','Bore'],['proj','Project'],['runs','Runs'],['st','Status'],['when','Last recorded'],['size','Size']], bores, boreRow,
+          q?'No bore matches.':'No runs with a raw file are visible to this login.')+
+    `<h2 class="libh">Waiting in probe inboxes<small>${inbox.length}</small><span class="sub">uploaded from the field, not on a bore yet</span></h2>`+
+    table('inbox', [['name','File'],['proj','Job'],['probe','Probe'],['when','Recorded'],['size','Size']], inbox, fileRow,
+          q?'No file matches.':'Empty: nothing uploaded from the field is waiting.');
+  for(const b of $('dbList').querySelectorAll('th button')) b.onclick = () => {
+    const t = b.dataset.t, k = b.dataset.sort, so = libSort[t];
+    libSort[t] = {k, dir: so.k===k ? -so.dir : (k==='when'||k==='size'||k==='runs' ? -1 : 1)}; dbRender(); };
+  for(const tr of $('dbList').querySelectorAll('tr.dbitem')){
+    const a = tr.querySelector('a.dslink'), k = tr.dataset.k;
+    tr.onclick = e => {
+      if(e.ctrlKey || e.metaKey || e.shiftKey){                       // a new tab: the link does it itself, the rest of the row through it
+        if(!e.target.closest('a')) window.open(a.href, '_blank', 'noopener'); return; }
+      e.preventDefault();
+      if(k.startsWith('bore:')) pickBore(boreList().find(b=>b.key===k), tr); else pickDataset(dbItems.find(i=>i.key===k), tr); };
+    tr.onauxclick = e => { if(e.button===1 && !e.target.closest('a')){ e.preventDefault(); window.open(a.href, '_blank', 'noopener'); } };
+  }
   $('dbCalCount').textContent = cals.length ? '('+cals.length+')' : '';
-  $('dbCalList').innerHTML = cals.length ? cals.map(row).join('') : '<div class="dbnone">None yet: the logger app sends them from the probe by itself.</div>';
+  $('dbCalList').innerHTML = cals.length ? cals.map(i=>row(i,false)).join('') : '<div class="dbnone">None yet: the logger app sends them from the probe by itself.</div>';
   for(const b of $('dbCalList').querySelectorAll('.dbitem')) b.onclick = () => dbOpen(dbItems.find(i=>i.key===b.dataset.k));
 }
 // the logger app's field fit (m_cal = W (m_raw - b), raw axes, uT) as this page's field iron
@@ -2374,8 +2437,71 @@ $('dbQ').oninput = dbRender;
    Choosing a dataset replaces what is loaded (calibrations stay), downloads it while the list shows
    progress, then opens the viewer. Back (the button, or the browser's / phone's back) returns here. */
 let picking = false;
+// the tables' order: newest first until a heading is clicked
+let libSort = {bores:{k:'when', dir:-1}, inbox:{k:'when', dir:-1}};
+let view = {kind:null, key:null};               // what the viewer shows: a bore (all its runs) or one file
+const SORT_KEY = {
+  name: i => String(i.title||'').toLowerCase(), probe: i => String(i.probe||'').toLowerCase(),
+  st: i => i.runs ? i.runs.filter(r=>r.accepted).length : 0, runs: i => i.runs ? i.runs.length : 0,
+  proj: i => String(i.runs ? [i.client,i.project].filter(Boolean).join(' ') : i.code||'').toLowerCase(),
+  when: i => Date.parse(i.when) || 0, size: i => i.size || 0 };
+function sortLib(t, list){
+  const so = libSort[t], f = SORT_KEY[so.k] || SORT_KEY.when, d = so.dir;
+  return list.slice().sort((a, b) => { const x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * d || String(a.title).localeCompare(String(b.title)); });
+}
+// one bore = every run with a raw file on it
+function boreList(){
+  const m = new Map();
+  for(const it of dbItems) if(it.src==='run'){
+    let b = m.get(it.boreId);
+    if(!b) m.set(it.boreId, b = {key:'bore:'+it.boreId, id:it.boreId, title:it.bore, project:it.project, code:it.code, client:it.client, runs:[], when:'', size:0});
+    b.runs.push(it); b.size += it.size || 0;
+    if((Date.parse(it.when)||0) > (Date.parse(b.when)||0)) b.when = it.when;
+  }
+  for(const b of m.values()) b.runs.sort((x, y) => (Date.parse(x.when)||0) - (Date.parse(y.when)||0) || String(x.title).localeCompare(String(y.title), undefined, {numeric:true}));
+  return [...m.values()];
+}
+async function pickBore(b, tr){
+  if(!b || picking) return;
+  const loaded = b.runs.every(r => { const k = dbLoaded.get(r.key); return k && state.datasets.some(d=>d.key===k); });
+  if(view.kind==='bore' && view.key===b.key && loaded){ showViewer(true); return; }   // the bore already open
+  picking = true; if(tr) tr.classList.add('busy');
+  const failed = [];
+  try{
+    clearRecordings(); view = {kind:'bore', key:b.key};
+    for(let i = 0; i < b.runs.length; i++){
+      const r = b.runs[i];
+      if(b.runs.length > 1) dbSay('Run '+(i+1)+' of '+b.runs.length+': '+r.title+'…');
+      await dbOpen(r);
+      const k = dbLoaded.get(r.key); if(!(k && state.datasets.some(d=>d.key===k))) failed.push(r.title);
+    }
+  } finally { picking = false; if(tr) tr.classList.remove('busy'); }
+  if(state.datasets.length){
+    dbSay(''); showViewer(true);
+    if(failed.length) status('Could not load '+failed.join(', ')+'.', true);
+  } else { view = {kind:null, key:null}; if(failed.length) dbSay('Could not load '+(b.runs.length>1?'any run of this bore':failed[0])+'.', true); }
+}
+// a dataset's own address: this page with ?open=<its key> (keeps the test stand-in's ?sb=, ?sbkey= on the laptop)
+function openHref(kind, v){ const q = new URLSearchParams(location.search); q.delete('open'); q.delete('bore'); q.set(kind, v); return location.pathname+'?'+q.toString(); }
+let openPending = QS.get('bore') ? {kind:'bore', v:QS.get('bore')} : QS.get('open') ? {kind:'open', v:QS.get('open')} : null;
+function openFromUrl(){
+  if(!openPending) return;
+  const {kind, v} = openPending; openPending = null;
+  const q = new URLSearchParams(location.search); q.delete('open'); q.delete('bore');
+  history.replaceState(null, '', location.pathname + (q.toString() ? '?'+q.toString() : ''));
+  const key = kind==='bore' ? 'bore:'+v : v, tr = $('dbList').querySelector(`.dbitem[data-k="${CSS.escape(key)}"]`);
+  const it = kind==='bore' ? boreList().find(b=>b.key===key) : dbItems.find(i=>i.key===key);
+  if(!it){ dbSay('That '+(kind==='bore'?'bore':'dataset')+' is not in the list (it may have moved, or this login cannot see it).', true); return; }
+  if(kind==='bore') pickBore(it, tr); else pickDataset(it, tr);
+}
 function viewTitle(){
   const ds = state.datasets.filter(d=>d.type!=='calibration'), d = ds[0] || state.datasets[0];
+  const b = view.kind==='bore' && boreList().find(x=>x.key===view.key);
+  if(b && d){
+    $('vTitle').textContent = 'Bore '+(b.title||'');
+    $('vSub').textContent = [b.client, b.project&&(b.project+(b.code?' ('+b.code+')':'')), ds.length+(ds.length===1?' run':' runs')].filter(Boolean).join(' · ');
+    document.title = $('vTitle').textContent+' · Borehole survey viewer'; return;
+  }
   $('vTitle').textContent = d ? d.name.replace(/\.(csv|txt|bin)$/i,'') + (ds.length>1 ? ' + '+(ds.length-1)+' more' : '') : 'No recording';
   $('vSub').textContent = d ? [d.started, d.meta && d.meta.source, d.n && d.n.toLocaleString()+' samples'].filter(Boolean).join(' · ') : '';
   document.title = (d ? $('vTitle').textContent+' · ' : '')+'Borehole survey viewer';
@@ -2396,17 +2522,17 @@ function clearRecordings(){
 async function pickDataset(it, btn){
   if(!it || picking) return;
   const have = dbLoaded.get(it.key);
-  if(have && state.datasets.some(d=>d.key===have)){ showViewer(true); return; }   // the one already open
+  if(view.kind==='file' && view.key===it.key && have && state.datasets.some(d=>d.key===have)){ showViewer(true); return; }   // the one already open
   picking = true; if(btn) btn.classList.add('busy');
   try{
-    clearRecordings();
+    clearRecordings(); view = {kind:'file', key:it.key};
     await dbOpen(it);
   } finally { picking = false; if(btn) btn.classList.remove('busy'); }
   if(state.datasets.length){ dbSay(''); showViewer(true); }
 }
 async function openLocal(files){
   if(!files || !files.length) return;
-  if(!$('libView').hidden) clearRecordings();
+  if(!$('libView').hidden){ clearRecordings(); view = {kind:'file', key:null}; }
   await openFiles(files);
   if(state.datasets.length && !$('libView').hidden) showViewer(true); else if(!$('viewView').hidden) viewTitle();
 }
