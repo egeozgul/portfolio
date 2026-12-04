@@ -511,13 +511,15 @@
   pre.calfile[hidden]{display:none}
   /* ─ tabs: one page per job ─ */
   .tabs{
-    display:flex;gap:2px;margin:0 0 14px;border-bottom:1px solid var(--rule);
-    overflow-x:auto;scrollbar-width:none;
+    display:flex;flex-wrap:wrap;gap:2px;margin:0 0 14px;border-bottom:1px solid var(--rule);
   }
   .tabs button{
     background:none;border:none;border-bottom:2px solid transparent;border-radius:0;
-    padding:11px 14px 9px;color:var(--dim);font-size:11px;
+    padding:16px 18px 13px;color:var(--dim);font-size:14px;
+    flex:1 0 auto;min-height:56px;white-space:nowrap;justify-content:center;
   }
+  .tabs button[aria-selected="true"]{background:#16212b}
+  @media (pointer:coarse){ .tabs button{font-size:16px;min-height:64px;padding:18px 20px 15px} }
   .tabs button:hover:not(:disabled){background:none;border-color:transparent;border-bottom-color:#3f5364;color:var(--ink)}
   .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--link)}
   .tabpage:not(.on){display:none}
@@ -744,11 +746,11 @@
   <nav class="tabs" id="tabs" role="tablist">
     <button role="tab" data-tab="health">Health Check</button>
     <button role="tab" data-tab="bore">Bore Measurement</button>
+    <button role="tab" data-tab="reel">Reel Depth</button>
     <button role="tab" data-tab="runs">Data Management</button>
     <button role="tab" data-tab="qc">QC</button>
     <button role="tab" data-tab="cal">Field Calibration</button>
     <button role="tab" data-tab="devcal">Device Calibration</button>
-    <button role="tab" data-tab="reel">Reel Depth</button>
   </nav>
   <div class="tabpage" id="tab-health" data-tab="health">
   <section class="mem" id="healthBlock">
@@ -2257,7 +2259,7 @@ const el=id=>document.getElementById(id);
    link or a reload lands on it, and remembered for the next visit. Panels in
    a hidden page keep updating; their canvases are redrawn when it opens,
    because a hidden canvas has no size. */
-const TABS = ['health','bore','runs','qc','cal','devcal','reel'];
+const TABS = ['health','bore','reel','runs','qc','cal','devcal'];
 function showTab(t){
   if(!TABS.includes(t)) t = 'health';
   for(const p of document.querySelectorAll('.tabpage')) p.classList.toggle('on', p.dataset.tab===t);
