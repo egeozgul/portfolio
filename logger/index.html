@@ -632,6 +632,81 @@
   .calview tr.sec td{color:var(--ink);font-family:var(--panelface);font-size:10px;letter-spacing:.16em;text-transform:uppercase;padding-top:12px}
   .hint{padding:44px 18px;text-align:center;color:var(--dim);max-width:520px;margin:0 auto}
   .hint code{font-family:var(--mono);color:var(--ink);font-size:12px}
+
+  /* ── reel depth (Garmin speed sensor on the cable reel): the field tablet's reel page, in this page's style ── */
+  .reelv{--rteal:#00d4aa;--rtealbg:#0f3b33;--ramber:#f59e0b;--rred:#ef4444;--rdown:#3b9eff;--rup:#e0a060;--rshot:#00b894;
+    display:flex;flex-direction:column;margin-bottom:14px}
+  .rpanel{background:var(--card);border:1px solid var(--rule);border-radius:4px;padding:6px 10px;margin-bottom:7px}
+  .rstrip{display:flex;align-items:center;flex-wrap:wrap;row-gap:6px}
+  .rrow{display:flex;align-items:center}
+  .rgrow{flex:1;min-width:8px}
+  .rrule{display:inline-block;width:1px;height:22px;background:#3a4a58;margin:0 8px}
+  .rbrand{font-weight:800;letter-spacing:.14em;font-size:15px;margin-left:6px}
+  .rsite{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--dim)}
+  .rproj{font-weight:700;font-size:14px;margin-right:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}
+  .rstat{font-family:var(--mono);font-size:13px;margin-right:4px;white-space:nowrap}
+  .rcap{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--dim);margin-right:6px}
+  .rcapb{font-size:11px;font-weight:700;letter-spacing:.18em;color:var(--dim)}
+  .rmono{font-family:var(--mono)}
+  .rbig15{font-size:15px;font-weight:800;margin-right:10px;white-space:nowrap}
+  .rdim{color:var(--dim)}
+  .rftrev{font-size:12px;margin:0 6px}
+  button.rch{height:44px;min-width:56px;padding:0 10px;margin:0 3px;justify-content:center;font-size:12px;letter-spacing:.1em;font-weight:700;border-radius:4px}
+  button.rch.rbigbtn{font-size:14px}
+  button.rch.rtall{height:52px}
+  button.rch.on{background:var(--rtealbg);border-color:var(--rteal);color:#c9fff1}
+  button.rch.go{background:#0f3b33;border-color:var(--rteal);color:#c9fff1}
+  button.rch.stop{background:#3a1c1f;border-color:#a33a40;color:#ffc4c4}
+  .rcirc{width:84px;height:40px;text-align:center;font-family:var(--mono);font-size:15px;color:var(--ink);background:#0e141a;
+    border:1px solid var(--rule);border-radius:4px;padding:0}
+  .rcirc:focus,.rinput:focus{outline:none;border-color:var(--link)}
+  .rreadout{border:1px solid #3a4a58;border-radius:6px;padding:8px 18px;margin-bottom:7px;background:rgba(0,184,148,.06)}
+  .rdepth{font-family:var(--mono);font-weight:900;font-size:66px;line-height:1.02;color:var(--rteal);white-space:nowrap;overflow:hidden}
+  .rspeed{font-family:var(--mono);font-weight:900;font-size:38px;line-height:1.1;white-space:nowrap;overflow:hidden}
+  .rrunline{flex:1;font-family:var(--mono);font-size:14px;font-weight:700;color:var(--dim)}
+  .rstill{font-family:var(--mono);font-size:15px;font-weight:900;margin-left:8px;color:var(--dim)}
+  .rstill.ready{color:var(--rteal)}
+  .rctl{display:flex;flex-direction:column;align-items:stretch}
+  .rctlsep{height:6px}.rctlsep .rrule{display:none}
+  .rbottom{display:flex;flex-direction:column;height:clamp(420px,62vh,760px)}
+  .rbox{border:1px solid var(--rule);border-radius:4px;overflow:hidden}
+  .rplot{flex:3;background:var(--bg);margin-bottom:7px;min-height:0}
+  .rplot svg{display:block;width:100%;height:100%}
+  .rside{flex:2;background:var(--card);padding:8px;display:flex;flex-direction:column;min-height:0}
+  .rpath{font-family:var(--mono);font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:1;min-width:0}
+  .rscroll{flex:1;overflow-y:auto;background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:6px;min-height:0}
+  .rev{font-family:var(--mono);font-size:13px;padding:2px 0}
+  .rev.warn{color:var(--ramber)}.rev.ok{color:var(--rteal)}
+  .rkvs{background:none;border:none;padding:4px}
+  .rkv{display:flex;padding:5px 0;border-bottom:1px solid var(--rule)}
+  .rkv .k{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--dim);width:140px;flex:none}
+  .rkv .v{font-family:var(--mono);font-size:14px;white-space:pre-line;min-width:0}
+  .rpill{font-family:var(--mono);font-size:11px;padding:3px 9px;border-radius:10px;border:1px solid var(--rteal);color:var(--rteal)}
+  .rpill.info{border-color:var(--link);color:var(--link)}
+  @media (min-aspect-ratio:1/1) and (min-width:900px){
+    .rdepth{font-size:84px}.rspeed{font-size:50px}
+    .rctl{flex-direction:row}.rctl .rctlrow{flex:1}
+    .rctlsep{height:auto;display:flex;align-items:center}.rctlsep .rrule{display:inline-block}
+    .rbottom{flex-direction:row}
+    .rplot{flex:2;margin:0 7px 0 0}.rside{flex:3}
+  }
+  .rdlg{background:var(--card);color:var(--ink);border:1px solid #3a4a58;border-radius:8px;padding:20px;width:min(620px,92vw)}
+  .rdlg::backdrop{background:rgba(0,0,0,.55)}
+  .rdtitle{font-size:20px;font-weight:800;margin-bottom:8px}
+  .rdbody{font-size:15px;line-height:22px;margin-bottom:4px}
+  .rinput{min-height:48px;border:1.5px solid var(--rule);border-radius:6px;padding:0 12px;font-size:16px;color:var(--ink);background:#0e141a}
+  .rcalrevs{font-size:20px;font-weight:800;margin:8px 0}
+  .rcalwarn{color:var(--rred);margin-bottom:6px}
+  .rcalres{font-size:17px;font-weight:800;margin-top:10px}
+  .reelline{display:flex;width:100%;align-items:center;text-align:left;text-transform:none;letter-spacing:0;
+    background:#0f2a26;border:1.5px solid #00b894;border-radius:8px;padding:8px 16px;margin:0 0 14px;min-height:56px;color:var(--ink)}
+  .reelline[hidden]{display:none}
+  .reelline:hover:not(:disabled){background:#123430;border-color:#00d4aa}
+  .reelline .rlTag{font-family:var(--mono);font-size:12px;letter-spacing:.12em;font-weight:800;color:#00d4aa;margin-right:16px}
+  .reelline .rlDepth{font-family:var(--mono);font-size:30px;font-weight:800;color:#00d4aa;margin-right:16px}
+  .reelline .rlSpeed{font-family:var(--mono);font-size:16px;font-weight:700;margin-right:16px}
+  .reelline .rlState{flex:1;font-size:14px;color:var(--dim);white-space:normal}
+  .reelline .rlGo{font-size:30px;color:#00b894;font-weight:800;margin-left:8px}
 </style>
 </head>
 <body>
@@ -673,6 +748,7 @@
     <button role="tab" data-tab="qc">QC</button>
     <button role="tab" data-tab="cal">Field Calibration</button>
     <button role="tab" data-tab="devcal">Device Calibration</button>
+    <button role="tab" data-tab="reel">Reel Depth</button>
   </nav>
   <div class="tabpage" id="tab-health" data-tab="health">
   <section class="mem" id="healthBlock">
@@ -810,6 +886,10 @@
   </div>
 
   <div class="tabpage" id="tab-bore" data-tab="bore">
+  <button type="button" class="reelline" id="reelLine" hidden aria-label="Reel depth - open the reel view">
+    <span class="rlTag">REEL</span><span class="rlDepth" id="rlDepth"></span><span class="rlSpeed" id="rlSpeed"></span>
+    <span class="rlState" id="rlState"></span><span class="rlGo">›</span>
+  </button>
   <section class="controls">
     <div class="ctlcard" id="newRun">
       <div class="lbl">New run</div>
@@ -1338,6 +1418,111 @@
   </section>
   </div>
 
+  <div class="tabpage" id="tab-reel" data-tab="reel">
+  <section class="reelv" id="reelView">
+    <div class="rpanel rstrip" id="rHead">
+      <button type="button" id="rBack" class="rch" style="min-width:74px">‹ Back</button>
+      <b class="rbrand">BORELOGGER</b><span class="rrule"></span>
+      <span class="rsite">SITE · REEL DEPTH · STAFF</span>
+      <span class="rgrow"></span>
+      <b class="rproj" id="rProj">no project picked</b><span class="rrule"></span>
+      <span class="rstat" id="rStat">● reel: not connected</span>
+      <button type="button" id="rPair" class="rch">PAIR</button>
+      <button type="button" id="rDisc" class="rch">DISC</button>
+      <button type="button" id="rSim" class="rch">SIM</button>
+    </div>
+    <div class="rpanel rstrip" id="rPick" hidden><span class="rcap">PICK THE REEL</span><span id="rPickList"></span></div>
+    <div class="rpanel rstrip">
+      <span class="rcap">BORE</span><b class="rmono rbig15" id="rBore">—</b>
+      <b class="rmono rbig15" id="rRun">RUN —</b><span class="rrule"></span>
+      <span class="rcap">SHEAVE</span>
+      <button type="button" id="rCircDn" class="rch" style="min-width:40px">−</button>
+      <input id="rCirc" class="rcirc" inputmode="decimal" aria-label="Sheave circumference in inches" autocomplete="off">
+      <span class="rdim" style="margin:0 4px">in</span>
+      <button type="button" id="rCircUp" class="rch" style="min-width:40px">+</button>
+      <span class="rmono rdim rftrev" id="rFtRev"></span>
+      <button type="button" id="rCal" class="rch">CAL…</button>
+      <span class="rgrow"></span>
+      <button type="button" id="rStart" class="rch rbigbtn" style="min-width:150px">▶&nbsp;&nbsp;START LOG</button>
+      <button type="button" id="rStop" class="rch rbigbtn" style="min-width:130px">■&nbsp;&nbsp;STOP LOG</button>
+    </div>
+    <div class="rreadout">
+      <div class="rrow" style="align-items:flex-end">
+        <div style="flex:3;min-width:0"><div class="rcapb">DEPTH</div><div class="rdepth" id="rDepth">0.0 ft</div></div>
+        <div style="flex:2;min-width:0"><div class="rcapb">SPEED</div><div class="rspeed" id="rSpeed">0.00 ft/s</div></div>
+        <button type="button" id="rUnits" class="rch" style="min-width:52px;height:34px;align-self:flex-start">ft</button>
+      </div>
+      <div class="rrow" style="margin-top:2px">
+        <div class="rrunline" id="rRunLine">no run active</div>
+        <div class="rstill" id="rStill"></div>
+      </div>
+    </div>
+    <div class="rpanel rctl">
+      <div class="rrow rctlrow">
+        <button type="button" id="rDown" class="rch rbigbtn rtall" style="flex:1">▼&nbsp;&nbsp;DOWN</button>
+        <button type="button" id="rUp" class="rch rbigbtn rtall" style="flex:1">▲&nbsp;&nbsp;UP</button>
+        <button type="button" id="rZero" class="rch rtall" style="min-width:80px">ZERO</button>
+      </div>
+      <div class="rctlsep"><span class="rrule"></span></div>
+      <div class="rrow rctlrow">
+        <button type="button" id="rShot" class="rch rbigbtn rtall" style="flex:1">◆&nbsp;&nbsp;CHECK SHOT</button>
+        <button type="button" id="rSync" class="rch rtall" style="min-width:110px">⏱&nbsp;&nbsp;SYNC</button>
+      </div>
+    </div>
+    <div class="rbottom">
+      <div class="rbox rplot" id="rPlotBox"><svg id="rPlot" role="img" aria-label="Reel depth against elapsed time"></svg></div>
+      <div class="rbox rside">
+        <div class="rrow" style="margin-bottom:4px">
+          <button type="button" id="rTabLog" class="rch" style="height:34px">EVENT LOG</button>
+          <button type="button" id="rTabProbe" class="rch" style="height:34px">PROBE</button>
+          <span class="rgrow"></span><span class="rpath" id="rPath"></span>
+        </div>
+        <div class="rscroll" id="rEvents"></div>
+        <div class="rscroll rkvs" id="rProbe" hidden></div>
+      </div>
+    </div>
+  </section>
+  <section class="mem" id="reelStaff">
+    <div class="memhead"><div class="lbl">Staff · reel depth</div><span class="rpill" id="rPill" hidden></span></div>
+    <div class="ctlhint" style="margin-top:6px">Cable depth from the Garmin reel, live - a check, not the survey depth. With the reel
+      connected, the first probe started on page 2 opens a reel log; it marks every probe of the run and closes with the last one.
+      Started after the probes are down: open the view, PAIR, START LOG.</div>
+    <div class="ctlrow">
+      <button type="button" id="rShowOnRun">Show reel on page 2</button>
+      <button type="button" id="rOpenView" class="primary">Open reel view</button>
+    </div>
+    <div class="ctlhint" id="rShowHint" style="margin-top:6px"></div>
+    <div class="ctlhint" id="rWebNote" style="margin-top:6px"></div>
+  </section>
+  <dialog class="rdlg" id="rCalDlg">
+    <div class="rdtitle">Calibrate circumference</div>
+    <div class="rdbody">1. Press START.<br>2. Pay out a measured length of cable (50 ft or more is best).<br>3. Press STOP, type the length you actually measured, then Apply.</div>
+    <div class="rdbody rdim">A tape-measured circumference is the largest error in the depth: 1% over 300 ft is 3 ft.</div>
+    <div class="rmono rcalrevs" id="rCalRevs">revolutions: —</div>
+    <div class="rcalwarn" id="rCalWarn">the reel is not connected</div>
+    <div class="rrow"><button type="button" id="rCalStart" class="rch rbigbtn" style="min-width:110px">START</button>
+      <button type="button" id="rCalStop" class="rch rbigbtn" style="min-width:110px">STOP</button></div>
+    <div class="rrow" style="margin-top:10px"><span style="font-size:15px;margin-right:8px">Measured length</span>
+      <input id="rCalLen" class="rinput" inputmode="decimal" value="50" style="width:110px" aria-label="Measured length in feet">
+      <span class="rdim" style="margin-left:6px">ft</span></div>
+    <div class="rmono rcalres" id="rCalRes">—</div>
+    <div class="rrow" style="justify-content:flex-end;margin-top:16px">
+      <button type="button" id="rCalCancel" class="rch" style="min-width:100px">Cancel</button>
+      <button type="button" id="rCalApply" class="rch" style="min-width:100px">Apply</button></div>
+  </dialog>
+  <dialog class="rdlg" id="rSyncDlg">
+    <div class="rdtitle">Sync mark</div>
+    <div class="rdbody rdim">Press at a shared physical event, to anchor this log to the probe's pressure log. What happened?</div>
+    <div class="rrow" style="flex-wrap:wrap;row-gap:6px;margin:8px 0" id="rSyncPresets">
+      <button type="button" class="rch">probe at waterline</button><button type="button" class="rch">probe tapped</button>
+      <button type="button" class="rch">probe at the top</button><button type="button" class="rch">probe at the bottom</button></div>
+    <input id="rSyncText" class="rinput" placeholder="or type it (e.g. probe at waterline)" style="width:100%" autocomplete="off">
+    <div class="rrow" style="justify-content:flex-end;margin-top:16px">
+      <button type="button" id="rSyncCancel" class="rch" style="min-width:100px">Cancel</button>
+      <button type="button" id="rSyncMark" class="rch" style="min-width:100px">Mark</button></div>
+  </dialog>
+  </div>
+
   <div class="console" id="console"></div>
 </main>
 
@@ -1732,6 +1917,7 @@ function decodeStatus(f){
   devicePeriodMs=periodMs;
   const wasRec=recording;
   recording=!!(flags&1);
+  if(REEL) REEL.probeStatus(recording);           // the reel log follows the probe's runs
   storedRecords=stored;
   capacityKb=capKb;
   // straight from the status frame, so it distinguishes "the board has no
@@ -1893,6 +2079,7 @@ async function connect(){
 }
 
 function onDisconnect(){
+  if(REEL) REEL.probeLink(false);
   el('lampLink').classList.remove('on');
   el('lampRec').classList.remove('on');
   el('mtu').textContent='—';
@@ -2070,7 +2257,7 @@ const el=id=>document.getElementById(id);
    link or a reload lands on it, and remembered for the next visit. Panels in
    a hidden page keep updating; their canvases are redrawn when it opens,
    because a hidden canvas has no size. */
-const TABS = ['health','bore','runs','qc','cal','devcal'];
+const TABS = ['health','bore','runs','qc','cal','devcal','reel'];
 function showTab(t){
   if(!TABS.includes(t)) t = 'health';
   for(const p of document.querySelectorAll('.tabpage')) p.classList.toggle('on', p.dataset.tab===t);
@@ -2086,6 +2273,7 @@ function showTab(t){
   dispatchEvent(new Event('resize'));
   if(t==='devcal' && chCtrl && (!calFiles || calFiles.done)) calListRequest();
   if(t==='qc') QCV.refresh();
+  if(t==='reel' && REEL) REEL.onTab();
 }
 for(const b of document.querySelectorAll('#tabs button')) b.onclick = () => showTab(b.dataset.tab);
 el('tabs').addEventListener('keydown', e => {
@@ -2207,6 +2395,7 @@ function decodeNote(bytes){
 }
 
 async function startRecording(kind){
+  if(REEL) REEL.recStarting(kind, kind ? el('inpNoteCal').value : (runLabel() || el('inpNote').value));
   // the board has no real-time clock, so the wall clock comes from here and
   // is written into the session index alongside the start address
   const epoch=Math.floor(Date.now()/1000);
@@ -9010,6 +9199,779 @@ if(location.protocol==='http:'){
     flashLoad();
   }).catch(() => {});
 }
+
+/* ── reel depth: a Garmin bike speed sensor on the cable reel ────────────
+   A port of the field tablet's reel page (BoreLogger Field 0.2.2, "Staff ·
+   reel depth"), same buttons, readouts, plot, log files and behaviour, here
+   over Web Bluetooth. The sensor speaks the standard Cycling Speed and
+   Cadence service (0x1816); only its wheel data is used: cumulative
+   revolutions (uint32) and the last wheel event time (uint16, 1/1024 s).
+   depth = revolutions x circumference, down adds, up subtracts (never below 0).
+   A check, not the survey depth. Files: "phoenix_reel v1", as reel_logger.py
+   writes them, into the runs folder beside the run (else a ZIP to Downloads). */
+var REEL = (() => {
+  const CSC_SERVICE = 0x1816, CSC_MEAS = 0x2a5b;
+  const STALE_MS = 2000, FT = 3.280839895013123, EPS_M = 0.01, HIST_MS = 120000, DEF_CIRC = 23.5;
+  const ftPerRev = c => c / 12, mPerRev = c => c * 0.0254;
+  const evtDt = (a, b) => { let d = a - b; if (d < 0) d += 64; return d; };
+  const p2 = n => String(n).padStart(2, '0');
+  const isoLocal = d => `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')}`;
+  const stampLocal = d => `${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+  const sanitize = s => (s ?? '').trim().replace(/[^A-Za-z0-9._\- ]+/g, '').replace(/\s+/g, '-') || 'unnamed';
+  const csvEsc = v => { if (v == null) return ''; const t = String(v); return /[,"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const stdev = xs => { if (xs.length < 2) return 0; const m = xs.reduce((a, b) => a + b, 0) / xs.length;
+    return Math.sqrt(xs.reduce((a, b) => a + (b - m) * (b - m), 0) / (xs.length - 1)); };
+  const flat = (hist, now, win) => { const v = hist.filter(([t]) => now - t <= win).map(([, x]) => x);
+    return v.length >= 2 && Math.max(...v) - Math.min(...v) < EPS_M; };
+  const r2 = x => Math.round(x * 100) / 100, r3 = x => Math.round(x * 1000) / 1000;
+  const LABEL_RE = /^(.*?)[-_ ]*R(\d+)(?:[-_ ]*T(\d))?$/i;
+  const boreOf = l => { const m = LABEL_RE.exec((l || '').trim()); return m && m[1] ? m[1].toUpperCase() : ''; };
+  const runOf = l => { const m = LABEL_RE.exec((l || '').trim()); return m ? Number(m[2]) : 0; };
+  const tubeOf = l => { const m = /R\d+[-_ ]*T(\d)$/i.exec((l || '').trim()); return m ? Number(m[1]) : 1; };
+  const hms = ms => new Date(ms).toTimeString().slice(0, 8);
+  const clock = s => s == null ? '–' : `${Math.floor(s / 60)}:${p2(Math.floor(s % 60))}`;
+
+  // CSC Measurement: flags, then (bit 0) wheel revs uint32 LE + last wheel event time uint16 LE (1/1024 s)
+  function parseCsc(b){
+    if (!b || b.length < 7 || !(b[0] & 1)) return null;
+    return {cumRevs: b[1] + b[2] * 256 + b[3] * 65536 + b[4] * 16777216, evtS: (b[5] + b[6] * 256) / 1024};
+  }
+  function cscPacket(revs, evtS){
+    const t = Math.round(evtS * 1024) & 0xFFFF;
+    return new Uint8Array([1, revs & 255, (revs >>> 8) & 255, (revs >>> 16) & 255, (revs >>> 24) & 255, t & 255, (t >>> 8) & 255]);
+  }
+
+  class Integrator {
+    constructor(mpr){ this.mpr = mpr; this.depthM = 0; this.lastSpeed = 0; this.lastRevs = null; this.lastEvt = null;
+      this.lastCumRevs = 0; this.lastPktMs = 0; this.reseed = false; this.direction = 'down'; }
+    packet(bytes, nowMs, wall = new Date(nowMs)){
+      const p = parseCsc(bytes); if (!p) return null;
+      const {cumRevs, evtS} = p;
+      let speed = 0, dRevs = 0, reseeded = false;
+      if (this.lastRevs === null){ this.reseed = false; }
+      else {
+        const d = cumRevs - this.lastRevs;
+        if (d < 0){                                   // the sensor's counter restarted: depth is held
+          this.lastRevs = this.lastCumRevs = cumRevs; this.lastEvt = evtS; this.lastSpeed = 0; this.lastPktMs = nowMs; this.reseed = false;
+          return {wall, cumRevs, evtS, dRevs: 0, speedMps: 0, depthM: this.depthM, reseeded: true, counterReset: true};
+        }
+        dRevs = d;
+        if (d > 0){
+          const dist = d * this.mpr;
+          const stale = this.lastPktMs > 0 && (nowMs - this.lastPktMs) > 60000;
+          if (this.reseed || stale){ this.reseed = false; reseeded = true; speed = 0; }   // revs while away: counted, no speed
+          else { const dt = evtDt(evtS, this.lastEvt ?? evtS); speed = dt > 0 ? dist / dt : 0; }
+          this.depthM = this.direction === 'down' ? this.depthM + dist : Math.max(0, this.depthM - dist);
+        }
+      }
+      this.lastRevs = cumRevs; this.lastEvt = evtS; this.lastCumRevs = cumRevs; this.lastSpeed = speed; this.lastPktMs = nowMs;
+      return {wall, cumRevs, evtS, dRevs, speedMps: speed, depthM: this.depthM, reseeded, counterReset: false};
+    }
+    snapshot(now){
+      const moving = this.lastPktMs > 0 && (now - this.lastPktMs) < STALE_MS;
+      return {depthM: this.depthM, speedMps: moving ? this.lastSpeed : 0, cumRevs: this.lastCumRevs, moving, direction: this.direction};
+    }
+    zero(){ this.depthM = 0; this.lastSpeed = 0; }
+    dropped(){ this.reseed = true; this.lastSpeed = 0; }
+  }
+
+  const FULL_COLUMNS = ['wall_time', 'elapsed_s', 'pass_idx', 'direction', 'depth_ft', 'depth_m', 'speed_fts', 'speed_mps', 'cum_revs', 'moving', 'marker', 'note'];
+  const RAW_COLUMNS = ['wall_time', 'cum_revs', 'evt_time_s', 'd_revs', 'speed_mps', 'depth_m', 'reseeded'];
+  const CHECKSHOT_COLUMNS = ['cs_index', 'wall_time', 'elapsed_s', 'pass_idx', 'direction', 'depth_ft', 'depth_m', 'dwell_s', 'depth_sd_ft', 'cum_revs', 'note'];
+
+  // One reel log: kept in memory, appended to its folder as it goes (if there is a folder), all files at the end.
+  class ReelLog {
+    constructor(o){
+      Object.assign(this, o); this.t0 = new Date(); this.tag = sanitize(o.label);
+      this.rows = []; this.passes = []; this.circChanges = []; this.cs = 0; this.closed = false;
+      this.text = {full: '', raw: '', cs: ''}; this.pend = {full: '', raw: '', cs: ''};
+      this.whole = {}; this.dirtyWhole = new Set();
+    }
+    get names(){ return {full: this.tag + '.csv', raw: this.tag + '_raw_csc.csv', cs: this.tag + '_checkshots.csv', summary: this.tag + '_summary.json'}; }
+    elapsed(ms = Date.now()){ return (ms - this.t0.getTime()) / 1000; }
+    add(k, line){ this.text[k] += line + '\n'; this.pend[k] += line + '\n'; }
+    put(name, text){ this.whole[name] = text; this.dirtyWhole.add(name); }
+    open(extra){
+      const h = ['# phoenix_reel v1', '# hole=' + this.hole, '# run=' + this.run, '# t0_wall=' + isoLocal(this.t0),
+        '# circumference_in=' + this.circIn.toFixed(4), '# ft_per_rev=' + (this.circIn / 12).toFixed(6),
+        '# m_per_rev=' + (this.circIn * 0.0254).toFixed(6), '# reel_address=' + (this.reel || ''), '# operator=' + (this.operator || '')];
+      const ex = {...extra, probe_run: this.label, utc_offset_min: String(-this.t0.getTimezoneOffset())};
+      for (const [k, v] of Object.entries(ex)) h.push('# ' + k + '=' + v);
+      h.push(FULL_COLUMNS.join(','));
+      for (const l of h) this.add('full', l);
+      this.add('raw', RAW_COLUMNS.join(','));
+      this.add('cs', CHECKSHOT_COLUMNS.join(','));
+      this.writeSummary();
+      return true;
+    }
+    sample(s){
+      if (this.closed) return;
+      const wall = s.wall || new Date(), e = (wall - this.t0) / 1000;
+      const row = [isoLocal(wall), e.toFixed(2), String(Math.trunc(s.pass)), s.dir, (s.depthM * FT).toFixed(3), s.depthM.toFixed(4),
+        (s.speedMps * FT).toFixed(3), s.speedMps.toFixed(4), String(Math.trunc(s.cumRevs || 0)), s.moving ? '1' : '0', s.marker || '', csvEsc(s.note ?? '')];
+      this.rows.push(row); this.add('full', row.join(','));
+    }
+    packet(r){
+      if (this.closed) return;
+      this.add('raw', [isoLocal(r.wall), Math.trunc(r.cumRevs), r.evtS.toFixed(4), Math.trunc(r.dRevs), r.speedMps.toFixed(4), r.depthM.toFixed(4), r.reseeded ? 1 : 0].join(','));
+    }
+    checkshot(c){
+      this.cs++;
+      const now = new Date();
+      this.add('cs', [this.cs, isoLocal(now), this.elapsed(now.getTime()).toFixed(2), String(c.pass), c.dir, (c.depthM * FT).toFixed(3), c.depthM.toFixed(4),
+        c.dwellS.toFixed(1), (c.sdM * FT).toFixed(4), Math.trunc(c.cumRevs || 0), csvEsc(c.note ?? '')].join(','));
+      this.sample({wall: now, pass: c.pass, dir: c.dir, depthM: c.depthM, speedMps: 0, cumRevs: c.cumRevs, moving: false, marker: 'CHECKSHOT', note: c.note || 'CS#' + this.cs});
+      return this.cs;
+    }
+    openPass(idx, dir, depthM){
+      const now = Date.now();
+      this.passes.push({pass_idx: idx, direction: dir, start_wall: isoLocal(new Date(now)), start_elapsed_s: r2(this.elapsed(now)), start_depth_ft: r3(depthM * FT),
+        end_wall: null, end_elapsed_s: null, end_depth_ft: null, duration_s: null, file: null});
+      this.writeSummary();
+    }
+    isPassOpen(idx, dir){ const p = this.passes.find(q => q.pass_idx === idx); return !!p && p.end_wall === null && (!dir || p.direction === dir); }
+    closePass(idx, depthM){
+      const p = this.passes.find(q => q.pass_idx === idx); if (!p || p.end_wall !== null) return;
+      const now = Date.now();
+      p.end_wall = isoLocal(new Date(now)); p.end_elapsed_s = r2(this.elapsed(now)); p.end_depth_ft = r3(depthM * FT); p.duration_s = r2(p.end_elapsed_s - p.start_elapsed_s);
+      const passRows = this.rows.filter(r => r[2] === String(idx));
+      const name = `${this.tag}_pass${idx}_${p.direction}.csv`;
+      this.put(name, FULL_COLUMNS.join(',') + '\n' + passRows.map(r => r.join(',')).join('\n') + (passRows.length ? '\n' : ''));
+      p.file = name; p.n_rows = passRows.length;
+      this.writeSummary();
+    }
+    circChange(toIn, depthM, cumRevs, dir, pass){
+      const from = this.circIn; this.circIn = toIn; const now = Date.now();
+      this.circChanges.push({wall: isoLocal(new Date(now)), elapsed_s: r2(this.elapsed(now)), from_in: Math.round(from * 1e4) / 1e4, to_in: Math.round(toIn * 1e4) / 1e4,
+        at_depth_ft: r3(depthM * FT), at_cum_revs: Math.trunc(cumRevs || 0)});
+      this.sample({pass, dir, depthM, speedMps: 0, cumRevs, moving: false, marker: 'CIRCUMFERENCE', note: from.toFixed(3) + 'in -> ' + toIn.toFixed(3) + 'in'});
+      this.writeSummary();
+    }
+    summary(closed = false){
+      const depths = this.rows.map(r => parseFloat(r[4])).filter(Number.isFinite);
+      return {schema: 'phoenix_reel_summary_v1', hole: this.hole, run: this.run, probe_run: this.label, t0_wall: isoLocal(this.t0),
+        t_end_wall: closed ? isoLocal(new Date()) : null, duration_s: r2(this.elapsed()),
+        circumference_in: Math.round(this.circIn * 1e4) / 1e4, ft_per_rev: Math.round(ftPerRev(this.circIn) * 1e6) / 1e6,
+        m_per_rev: Math.round(mPerRev(this.circIn) * 1e6) / 1e6, circumference_changes: this.circChanges,
+        reel_address: this.reel || '', operator: this.operator || '',
+        max_depth_ft: depths.length ? r3(Math.max(...depths)) : 0, n_samples: this.rows.length, n_checkshots: this.cs,
+        n_passes: this.passes.length, passes: this.passes,
+        files: {full: this.names.full, raw_csc: this.names.raw, checkshots: this.names.cs}, closed};
+    }
+    writeSummary(closed = false){ this.put(this.names.summary, JSON.stringify(this.summary(closed), null, 2)); }
+    close(){ const s = this.summary(true); this.closed = true; this.put(this.names.summary, JSON.stringify(s, null, 2)); return s; }
+    files(){ const n = this.names; return {[n.full]: this.text.full, [n.raw]: this.text.raw, [n.cs]: this.text.cs, ...this.whole}; }
+  }
+
+  /* ── state ── */
+  const CFG_KEY = 'bl_reel', OPEN_KEY = 'bl_reel_open', LAST_KEY = 'bl_reel_last';
+  const S = {phase: 'idle', sim: false, device: null, pick: [],
+    cfg: {id: null, name: null, circIn: DEF_CIRC, units: 'ft', dwellMinS: 5, showOnRun: false},
+    depthM: 0, speedMps: 0, moving: false, cumRevs: 0, direction: 'down', stationaryS: null,
+    log: null, last: null, events: [], rev: 0};
+  try { Object.assign(S.cfg, JSON.parse(localStorage.getItem(CFG_KEY) || '{}')); } catch (e) {}
+  try { S.last = JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); } catch (e) {}
+  const integ = new Integrator(mPerRev(S.cfg.circIn));
+  let log = null, auto = false, pass = 0, hist = [], stationarySince = null, userDisc = false, retryTimer = null;
+  const runs = new Set();
+  let trace = {t: [], d: [], dir: [], shots: []};
+  let simSt = {revs: 0, evt: 0, pausedUntil: 0, nextPause: 0};
+  let dev = null, chr = null, known = null, wake = null, sinkChain = Promise.resolve(), lastSave = 0;
+  let uiTab = 'log';
+
+  function saveCfg(patch){ Object.assign(S.cfg, patch); try { localStorage.setItem(CFG_KEY, JSON.stringify(S.cfg)); } catch (e) {} render(); }
+  function event(text, tone){ S.events = [{at: Date.now(), text, tone}, ...S.events].slice(0, 300); renderEvents(); }
+  function readout(){ const sn = integ.snapshot(Date.now());
+    Object.assign(S, {depthM: sn.depthM, speedMps: sn.speedMps, moving: sn.moving, cumRevs: sn.cumRevs,
+      stationaryS: stationarySince == null ? null : Math.floor((Date.now() - stationarySince) / 1000)}); return sn; }
+  function logInfo(){ return log ? {label: log.label, hole: log.hole, run: log.run, dir: log.where, pass, samples: log.rows.length, cs: log.cs,
+    auto, t0: log.t0.getTime(), runs: [...runs]} : null; }
+  function awake(on){
+    try {
+      if (on && !wake && navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wake = w; w.addEventListener('release', () => { wake = null; }); }).catch(() => {});
+      if (!on && wake){ wake.release().catch(() => {}); wake = null; }
+    } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && log) awake(true); });
+
+  /* ── Bluetooth ── */
+  function onBytes(bytes){
+    const r = integ.packet(bytes, Date.now()); if (!r) return;
+    if (log){
+      log.packet(r);
+      if (r.counterReset){
+        log.sample({wall: r.wall, pass, dir: S.direction, depthM: r.depthM, speedMps: 0, cumRevs: r.cumRevs, moving: false, marker: 'COUNTER_RESET',
+          note: 'reel counter restarted - depth held, re-zero if possible'});
+        event('⚠ REEL COUNTER RESET - depth held at ' + (r.depthM * FT).toFixed(1) + ' ft. Movement during the reset is unmeasured; re-zero at a known depth.', 'warn');
+      } else if (r.reseeded){
+        log.sample({wall: r.wall, pass, dir: S.direction, depthM: r.depthM, speedMps: 0, cumRevs: r.cumRevs, moving: true, marker: 'RECONNECT',
+          note: 'absorbed ' + r.dRevs + ' revs while disconnected'});
+        event('RECONNECT - absorbed ' + r.dRevs + ' revs (' + (r.dRevs * ftPerRev(S.cfg.circIn)).toFixed(1) + ' ft)');
+      }
+    }
+    readout(); render();
+  }
+  function onValue(e){ const v = e.target.value; onBytes(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); }
+  const timeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(what + ' timed out')), ms))]);
+
+  async function tryConnect(d){
+    S.phase = 'connecting'; render();
+    try {
+      if (!d._reelHooked){ d.addEventListener('gattserverdisconnected', () => onDisc(d)); d._reelHooked = true; }
+      const server = await timeout(d.gatt.connect(), 8000, 'connecting');
+      const svc = await server.getPrimaryService(CSC_SERVICE);
+      const c = await svc.getCharacteristic(CSC_MEAS);
+      if (chr) chr.removeEventListener('characteristicvaluechanged', onValue);
+      chr = c; chr.addEventListener('characteristicvaluechanged', onValue);
+      await chr.startNotifications();
+      dev = d; known = d;
+      const name = d.name || 'reel';
+      Object.assign(S, {phase: 'connected', device: {id: d.id, name}, pick: []});
+      event('reel connected: ' + name, 'ok');
+      if (S.cfg.id !== d.id) saveCfg({id: d.id, name});
+      render(); return true;
+    } catch (e){
+      try { d.gatt.disconnect(); } catch (x) {}
+      S.phase = 'idle'; render();
+      event('reel connect failed: ' + (e && e.message || String(e)));
+      return false;
+    }
+  }
+  function onDisc(d){
+    if (d !== dev) return;                              // an old device, or our own DISC
+    dev = null; if (chr){ chr.removeEventListener('characteristicvaluechanged', onValue); chr = null; }
+    integ.dropped();
+    readout(); Object.assign(S, {phase: 'idle', device: null});
+    const again = log && !userDisc;
+    event('reel DISCONNECTED' + (again ? ' - trying again by itself (spin the reel)' : ' - press PAIR and spin it to resume'), 'warn');
+    if (again){ clearTimeout(retryTimer); retryTimer = setTimeout(retry, 2000); }
+    render();
+  }
+  async function retry(){
+    retryTimer = null;
+    if (!(log && S.phase === 'idle' && !S.sim && !userDisc) || !known) return;
+    event('reconnecting to the last reel…');
+    if (await tryConnect(known)) return;
+    event('no reel found - spin it ~2 turns and try again', 'warn');
+    if (log && !userDisc) retryTimer = setTimeout(retry, 3000);
+  }
+  async function pair(){
+    if (S.sim || S.phase === 'connected' || S.phase === 'connecting' || S.phase === 'searching') return;
+    userDisc = false;
+    if (!navigator.bluetooth){
+      event('This browser has no Web Bluetooth, so it cannot reach the reel. Use Chrome on Android or a computer, on egeozgul.com/logger (the probe\'s own page at 10.10.10.10 cannot use Bluetooth).', 'warn');
+      return;
+    }
+    // the last reel first (no chooser); if it does not answer, the next PAIR opens the chooser
+    if (known && !pair.chooseNext){
+      event('reconnecting to the last reel…');
+      if (await tryConnect(known)) return;
+      pair.chooseNext = true;
+      event('the last reel did not answer - spin it and press PAIR again to pick a reel', 'warn');
+      return;
+    }
+    pair.chooseNext = false;
+    S.phase = 'searching'; render();
+    event('pairing - spin the reel ~2 turns to wake it…');
+    let d;
+    try {
+      d = await navigator.bluetooth.requestDevice({filters: [{services: [CSC_SERVICE]}, {namePrefix: 'SPD-'}], optionalServices: [CSC_SERVICE]});
+    } catch (e){
+      S.phase = 'idle'; render();
+      if (/cancel/i.test(e.message || '')) event('no reel picked');
+      else if (e.name === 'NotFoundError') event('no reel found - spin it ~2 turns and try again', 'warn');
+      else event('scan failed: ' + e.message, 'warn');
+      return;
+    }
+    await tryConnect(d);
+  }
+  function disconnect(){
+    userDisc = true; clearTimeout(retryTimer); retryTimer = null;
+    if (S.sim){
+      Object.assign(S, {sim: false, phase: 'idle', device: null}); integ.dropped(); event('simulated reel off');
+    } else {
+      const d = dev; dev = null;
+      if (chr){ chr.removeEventListener('characteristicvaluechanged', onValue); chr = null; }
+      integ.dropped();
+      Object.assign(S, {phase: 'idle', device: null, pick: []});
+      if (d){ event('reel disconnected'); try { d.gatt.disconnect(); } catch (e) {} }
+    }
+    readout(); render();
+  }
+  function simulate(){
+    if (S.phase === 'connected' && !S.sim) disconnect();
+    userDisc = false; simSt = {revs: 0, evt: 0, pausedUntil: 0, nextPause: 0}; integ.lastRevs = null;
+    Object.assign(S, {sim: true, phase: 'connected', device: {id: 'SIMULATED-REEL', name: 'SPD-BLE SIM'}, pick: []});
+    event('SIMULATE mode - synthetic reel, no hardware', 'warn');
+    render();
+  }
+  function simStep(){
+    if (!S.sim) return;
+    const now = Date.now();
+    if (!simSt.nextPause) simSt.nextPause = now + 25000;
+    if (now >= simSt.nextPause && now >= simSt.pausedUntil){ simSt.pausedUntil = now + 12000; simSt.nextPause = now + 60000; }
+    if (now < simSt.pausedUntil) return;
+    simSt.revs += Math.max(1, Math.round(0.4 / Math.max(integ.mpr, 1e-9)));
+    simSt.evt = (simSt.evt + 1) % 64;
+    onBytes(cscPacket(simSt.revs, simSt.evt));
+  }
+
+  /* ── where the files go: the runs folder (beside the run) when one is chosen, else a ZIP to Downloads ── */
+  async function openSink(L, bore, ask){
+    const probe = safePart(probeSerial()), boreDir = bore ? safePart(String(bore).toUpperCase()) : 'other';
+    L.zipDir = probe + '/' + boreDir + '/' + L.tag + '_reel';
+    L.where = 'Downloads/' + L.tag + '_reel.zip (when the log closes)';
+    if (!(FOLDER_OK && saveDir && await folderReady(ask))) return;
+    try {
+      let dir = saveDir;
+      for (const p of [probe, boreDir]) dir = await dir.getDirectoryHandle(p, {create: true});
+      let name = L.tag + '_reel';
+      for (let k = 2; k <= 1000; k++){                   // a folder of its own: -2, -3 ... if the name is taken
+        try { await dir.getDirectoryHandle(name); name = L.tag + '_reel' + (k < 1000 ? '-' + k : '-' + Date.now()); }
+        catch (e){ if (e.name === 'NotFoundError') break; throw e; }
+      }
+      L.dirH = await dir.getDirectoryHandle(name, {create: true});
+      L.where = saveDir.name + '/' + probe + '/' + boreDir + '/' + name;
+      L.zipDir = probe + '/' + boreDir + '/' + name;
+    } catch (e){ L.dirH = null; }
+  }
+  function sinkFlush(L){
+    if (!L.dirH) return sinkChain;
+    const n = L.names, app = {[n.full]: 'full', [n.raw]: 'raw', [n.cs]: 'cs'};
+    const parts = Object.entries(app).map(([name, k]) => [name, L.pend[k]]).filter(([, t]) => t);
+    for (const k of ['full', 'raw', 'cs']) L.pend[k] = '';
+    const whole = [...L.dirtyWhole].map(name => [name, L.whole[name]]); L.dirtyWhole.clear();
+    sinkChain = sinkChain.then(async () => {
+      if (!L.dirH) return;
+      try {
+        for (const [name, t] of parts){
+          const fh = await L.dirH.getFileHandle(name, {create: true}), size = (await fh.getFile()).size;
+          const w = await fh.createWritable({keepExistingData: true}); await w.seek(size); await w.write(t); await w.close();
+        }
+        for (const [name, t] of whole) await writeIn(L.dirH, name, t);
+      } catch (e){
+        L.dirH = null; L.where = 'Downloads/' + L.tag + '_reel.zip (when the log closes)';
+        event('could not write the reel log in the folder (' + e.message + ') - it is kept here and saved to Downloads when it closes', 'warn');
+      }
+    });
+    return sinkChain;
+  }
+  function saveZip(L){
+    const files = Object.entries(L.files()).map(([name, text]) => ({name: L.zipDir + '/' + name, text}));
+    download(L.tag + '_reel.zip', makeZip(files), 'application/zip');
+  }
+  function keepForRecovery(L){                           // a closed tab or a crash must not lose the log
+    try { localStorage.setItem(OPEN_KEY, JSON.stringify({tag: L.tag, zipDir: L.zipDir, files: L.files()})); } catch (e) {}
+  }
+  function recover(){
+    let o = null; try { o = JSON.parse(localStorage.getItem(OPEN_KEY) || 'null'); } catch (e) {}
+    if (!o || !o.files) return;
+    try {
+      download(o.tag + '_reel_recovered.zip', makeZip(Object.entries(o.files).map(([name, text]) => ({name: o.zipDir + '/' + name, text}))), 'application/zip');
+      event('an unfinished reel log (' + o.tag + ') was found from before the page closed - saved as Downloads/' + o.tag + '_reel_recovered.zip', 'warn');
+    } catch (e){}
+    try { localStorage.removeItem(OPEN_KEY); } catch (e) {}
+  }
+
+  /* ── the reel log ── */
+  async function startLog(o, ask){
+    if (log) return false;
+    const L = new ReelLog({hole: o.hole, run: o.run, label: o.label, circIn: S.cfg.circIn, reel: S.device ? S.device.id : '', operator: o.operator});
+    await openSink(L, o.bore, ask);
+    if (log) return false;
+    if (!L.open(o.extra || {})){ event('could not write the reel log in ' + L.where, 'warn'); return false; }
+    log = L; auto = !!o.auto; runs.clear(); runs.add(o.label); awake(true);
+    integ.zero(); pass = 0; hist = []; stationarySince = null;
+    trace = {t: [], d: [], dir: [], shots: []};
+    const sn = readout();
+    log.sample({pass: 0, dir: S.direction, depthM: 0, speedMps: 0, cumRevs: sn.cumRevs, moving: false, marker: 'RUN_START', note: o.hole});
+    event('RUN ' + o.label + ' started' + (auto ? ' with the probe' : '') + ' - depth zeroed', 'ok');
+    S.log = logInfo(); S.rev++; sinkFlush(L); keepForRecovery(L); render();
+    return true;
+  }
+  async function stopLog(){
+    if (!log) return null;
+    const L = log, sn = integ.snapshot(Date.now());
+    if (pass > 0){ L.sample({pass, dir: S.direction, depthM: sn.depthM, speedMps: 0, cumRevs: sn.cumRevs, moving: false, marker: 'PASS_END'}); L.closePass(pass, sn.depthM); }
+    L.sample({pass: 0, dir: S.direction, depthM: sn.depthM, speedMps: 0, cumRevs: sn.cumRevs, moving: false, marker: 'RUN_END'});
+    log = null; auto = false; runs.clear(); awake(false); clearTimeout(retryTimer); retryTimer = null;
+    const sum = L.close();
+    if (L.dirH){ await sinkFlush(L); if (!L.dirH) saveZip(L); }
+    else saveZip(L);
+    try { localStorage.removeItem(OPEN_KEY); } catch (e) {}
+    event('RUN ' + L.label + ' closed - ' + sum.n_samples + ' samples, ' + sum.n_passes + ' passes, ' + sum.n_checkshots + ' check shots, max ' + sum.max_depth_ft.toFixed(1) + ' ft', 'ok');
+    S.log = null; S.last = {...sum, dir: L.dirH ? L.where : 'Downloads/' + L.tag + '_reel.zip'};
+    try { localStorage.setItem(LAST_KEY, JSON.stringify({probe_run: S.last.probe_run, n_samples: S.last.n_samples, max_depth_ft: S.last.max_depth_ft, dir: S.last.dir})); } catch (e) {}
+    render();
+    return sum;
+  }
+  // a probe went down (its START) / came up (its STOP): marks in the log; an auto log closes with the last probe
+  async function probeIn(probe, startFn, sinceMs){
+    if (!log && startFn && S.phase === 'connected') await startLog({...startFn(), auto: true}, false);
+    if (!log) return;
+    runs.add(probe.label); const sn = integ.snapshot(Date.now());
+    const since = sinceMs ? hms(sinceMs) : '';
+    log.sample({pass, dir: S.direction, depthM: sn.depthM, speedMps: sn.speedMps, cumRevs: sn.cumRevs, moving: sn.moving,
+      marker: sinceMs ? 'PROBE_ALREADY_OUT' : 'PROBE_START', note: probe.serial + ' ' + probe.label + (sinceMs ? ' since ' + since : '')});
+    event(sinceMs ? 'probe ' + probe.serial + ' already out: ' + probe.label + ' since ' + since
+                  : 'probe ' + probe.serial + ' in: ' + probe.label + ' at ' + (sn.depthM * FT).toFixed(1) + ' ft', 'ok');
+    S.log = logInfo(); render();
+  }
+  async function probeOutFn(probe, stillOut){
+    if (!log) return;
+    const sn = integ.snapshot(Date.now());
+    log.sample({pass, dir: S.direction, depthM: sn.depthM, speedMps: sn.speedMps, cumRevs: sn.cumRevs, moving: sn.moving, marker: 'PROBE_STOP', note: probe.serial + ' ' + probe.label});
+    event('probe ' + probe.serial + ' out: ' + probe.label + ' at ' + (sn.depthM * FT).toFixed(1) + ' ft');
+    if (auto && runs.has(probe.label) && !stillOut.some(p => runs.has(p.label))) await stopLog();
+    else { S.log = logInfo(); render(); }
+  }
+  function direction(dir){
+    integ.direction = dir; S.direction = dir;
+    if (!log){ render(); return; }
+    const sn = integ.snapshot(Date.now());
+    if (pass > 0){
+      if (log.isPassOpen(pass, dir)){ render(); return; }
+      log.sample({pass, dir, depthM: sn.depthM, speedMps: 0, cumRevs: sn.cumRevs, moving: false, marker: 'PASS_END'});
+      log.closePass(pass, sn.depthM);
+    }
+    pass += 1;
+    log.openPass(pass, dir, sn.depthM);
+    log.sample({pass, dir, depthM: sn.depthM, speedMps: 0, cumRevs: sn.cumRevs, moving: false, marker: 'PASS_START'});
+    event('pass ' + pass + ' ' + dir.toUpperCase() + ' opened at ' + (sn.depthM * FT).toFixed(1) + ' ft');
+    S.log = logInfo(); render();
+  }
+  function zero(){
+    const sn = integ.snapshot(Date.now());
+    integ.zero(); hist = [];
+    if (log) log.sample({pass, dir: S.direction, depthM: 0, speedMps: 0, cumRevs: sn.cumRevs, moving: false, marker: 'ZERO', note: 'was ' + (sn.depthM * FT).toFixed(2) + ' ft'});
+    event('ZERO - depth re-referenced (was ' + (sn.depthM * FT).toFixed(2) + ' ft)');
+    readout(); render();
+  }
+  function checkShot(){
+    if (!log) return 'Start a run before marking check shots.';
+    const now = Date.now(), sn = integ.snapshot(now), since = stationarySince;
+    const dwell = since !== null ? (now - since) / 1000 : 0;
+    let vals = since !== null ? hist.filter(([t]) => t >= since).map(([, v]) => v) : [sn.depthM];
+    if (!vals.length) vals = [sn.depthM];
+    const mean = vals.reduce((a, b) => a + b, 0) / vals.length, sd = stdev(vals);
+    const n = log.checkshot({depthM: mean, dir: S.direction, cumRevs: sn.cumRevs, dwellS: dwell, sdM: sd, pass});
+    trace.shots.push({t: Math.round(log.elapsed(now) * 100) / 100, d: mean});
+    event('CS#' + n + ' @ ' + (mean * FT).toFixed(2) + ' ft (dwell ' + dwell.toFixed(0) + 's, sd ' + (sd * FT).toFixed(3) + ' ft)' + (dwell > 0 ? '' : '  ⚠ NOT stationary'), dwell > 0 ? 'ok' : 'warn');
+    S.log = logInfo(); S.rev++; render();
+    return null;
+  }
+  function syncMark(note){
+    if (!log) return 'Start a run before setting a sync mark.';
+    const sn = integ.snapshot(Date.now());
+    log.sample({pass, dir: S.direction, depthM: sn.depthM, speedMps: sn.speedMps, cumRevs: sn.cumRevs, moving: sn.moving, marker: 'SYNC', note});
+    event('SYNC @ ' + (sn.depthM * FT).toFixed(2) + ' ft - ' + note);
+    return null;
+  }
+  function setCirc(x){
+    const c = Math.min(200, Math.max(1, Math.round(x * 1000) / 1000));
+    integ.mpr = mPerRev(c); saveCfg({circIn: c});
+    if (log){
+      const sn = integ.snapshot(Date.now());
+      log.circChange(c, sn.depthM, sn.cumRevs, S.direction, pass);
+      event('circumference changed mid-run to ' + c.toFixed(3) + ' in - boundary marked in the log', 'warn');
+    }
+    render();
+  }
+  function tick(){
+    const now = Date.now(), sn = integ.snapshot(now);
+    hist.push([now, sn.depthM]); hist = hist.filter(([t]) => now - t <= HIST_MS);
+    if (S.phase === 'connected' && !sn.moving && flat(hist, now, S.cfg.dwellMinS * 1000)){ if (stationarySince == null) stationarySince = now; }
+    else stationarySince = null;
+    if (log){
+      log.sample({pass, dir: S.direction, depthM: sn.depthM, speedMps: sn.speedMps, cumRevs: sn.cumRevs, moving: sn.moving});
+      trace.t.push(Math.round(log.elapsed(now) * 100) / 100); trace.d.push(sn.depthM); trace.dir.push(pass > 0 ? S.direction : 'down');
+      S.rev++; sinkFlush(log);
+      if (now - lastSave > 10000){ lastSave = now; keepForRecovery(log); }
+    }
+    readout(); S.log = logInfo(); render();
+  }
+
+  /* ── probes: the probe this page drives starts and stops runs; the reel follows (ReelFollow) ── */
+  let out = [], seen = false, recStart = null;
+  function recStarting(kind, label){ recStart = {kind, label: (label || '').trim(), at: Date.now()}; }
+  function probeLink(up){ if (!up) seen = false; }
+  function probeStatus(rec){
+    const serial = probeSerial();
+    if (!seen){                                         // the first status of a link only records what is out
+      seen = true;
+      if (rec && !out.length) out = [{serial, label: runLabel() || el('inpNote').value.trim() || 'probe run', at: Date.now()}];
+      if (!rec && out.length){ const was = out; out = []; for (const o of was) probeOutFn(o, out); }
+      render(); return;
+    }
+    if (rec && !out.length){
+      const r = recStart && Date.now() - recStart.at < 15000 ? recStart : null;
+      if (r && r.kind) return;                          // a calibration recording is not a probe down the hole
+      const o = {serial, label: (r && r.label) || runLabel() || el('inpNote').value.trim() || 'probe run', at: Date.now()};
+      out = [o];
+      probeIn(o, Date.now() - o.at < 20000 ? () => startFor(true, o.label) : null);
+    } else if (!rec && out.length){
+      const was = out; out = [];
+      for (const o of was) probeOutFn(o, out);
+    }
+    render();
+  }
+  function startFor(isAuto, label){
+    const newest = out.length ? out.reduce((a, b) => (b.at > a.at ? b : a)) : null;
+    const lbl = label || (newest && newest.label) || runLabel() || 'REEL-' + stampLocal(new Date());
+    const sel = el('runBore').value.trim();
+    let bore = boreOf(lbl);
+    bore = bore && bore === sel.toUpperCase() ? sel : (sel || bore);
+    const serials = out.filter(o => o.label === lbl).map(o => o.serial);
+    return {label: lbl, auto: isAuto, hole: sanitize(bore || lbl), run: runOf(lbl) || 1, operator: '', bore,
+      extra: {project: el('runJob').value.trim(), bore, tube: String(tubeOf(lbl)), probe: serials.join(' ') || (linkUp() ? probeSerial() : ''),
+        source: 'BoreLogger logger web app'}};
+  }
+  const linkUp = () => !!(chCtrl || (typeof cable !== 'undefined' && cable));
+
+  /* ── the page ── */
+  const $ = id => document.getElementById(id);
+  const isFt = () => S.cfg.units === 'ft';
+  const depthTxt = (m, dp) => isFt() ? (m * FT).toFixed(dp[0]) + ' ft' : m.toFixed(dp[1]) + ' m';
+  const speedTxt = (v, dp) => isFt() ? (v * FT).toFixed(dp[0]) + ' ft/s' : v.toFixed(dp[1]) + ' m/s';
+  function statusText(){
+    if (S.sim) return '● reel: SIMULATED';
+    if (S.phase === 'connected') return '● reel: connected' + (S.device ? ' · ' + S.device.name : '');
+    if (S.phase === 'searching') return '● reel: searching - spin it';
+    if (S.phase === 'connecting') return '● reel: connecting…';
+    return '● reel: not connected';
+  }
+  function runLine(){
+    const L = S.log;
+    if (!L) return 'no run active';
+    if (L.pass !== 0){ const e = Math.floor((Date.now() - L.t0) / 1000);
+      return `${L.hole} · run ${p2(L.run)} · pass ${L.pass} · ${S.direction.toUpperCase()} · ${p2(Math.floor(e / 60))}:${p2(e % 60)}`; }
+    return `${L.hole} · run ${p2(L.run)} · press DOWN or UP to open pass 1`;
+  }
+  let circEditing = false;
+  function render(){
+    if (!$('reelView')) return;
+    const L = S.log;
+    const job = el('runJob').value.trim(), bore = el('runBore').value.trim();
+    $('rProj').textContent = job ? job + (bore ? ' · ' + bore : '') : 'no project picked';
+    const st = $('rStat'); st.textContent = statusText();
+    st.style.color = S.phase === 'connected' ? (S.sim ? 'var(--ramber)' : 'var(--rteal)') : S.phase === 'idle' ? 'var(--rred)' : 'var(--ramber)';
+    $('rPair').disabled = ['connected', 'connecting', 'searching'].includes(S.phase);
+    $('rDisc').disabled = S.phase !== 'connected';
+    $('rSim').classList.toggle('on', S.sim);
+    $('rPick').hidden = !S.pick.length;
+    $('rBore').textContent = bore || '—';
+    const newest = out.length ? out.reduce((a, b) => (b.at > a.at ? b : a)) : null;
+    $('rRun').textContent = 'RUN ' + (L ? (L.runs.join(' + ') || L.label) : (newest ? newest.label : '—'));
+    if (!circEditing) $('rCirc').value = S.cfg.circIn.toFixed(3);
+    $('rFtRev').textContent = '= ' + ftPerRev(S.cfg.circIn).toFixed(4) + ' ft/rev';
+    const sb = $('rStart'), sp = $('rStop');
+    sb.disabled = !!L; sb.classList.toggle('go', !L);
+    sp.disabled = !L; sp.classList.toggle('stop', !!L);
+    $('rDepth').textContent = depthTxt(S.depthM, [1, 2]);
+    $('rSpeed').textContent = speedTxt(S.speedMps, [2, 3]);
+    $('rUnits').textContent = isFt() ? 'ft' : 'm';
+    $('rRunLine').textContent = runLine() + (L && L.auto ? '  · with the probe run' : '');
+    const still = $('rStill');
+    still.textContent = S.stationaryS != null ? `● STATIONARY ${S.stationaryS}s — ready` : (S.moving ? 'moving' : '');
+    still.classList.toggle('ready', S.stationaryS != null);
+    $('rDown').classList.toggle('on', !!(L && L.pass > 0 && S.direction === 'down'));
+    $('rUp').classList.toggle('on', !!(L && L.pass > 0 && S.direction === 'up'));
+    $('rShot').classList.toggle('on', S.stationaryS != null);
+    $('rTabLog').classList.toggle('on', uiTab === 'log'); $('rTabProbe').classList.toggle('on', uiTab === 'probe');
+    $('rEvents').hidden = uiTab !== 'log'; $('rProbe').hidden = uiTab !== 'probe';
+    $('rPath').textContent = (L ? L.dir : S.last ? S.last.dir : '') || '';
+    if (uiTab === 'probe') renderProbe();
+    // the staff card and the line on page 2 (Bore Measurement)
+    const pill = $('rPill');
+    if (L){ pill.hidden = false; pill.className = 'rpill info'; pill.textContent = 'logging ' + (L.runs.join(' + ') || L.label); }
+    else if (S.phase === 'connected'){ pill.hidden = false; pill.className = 'rpill'; pill.textContent = S.sim ? 'simulated reel' : 'reel connected'; }
+    else pill.hidden = true;
+    const so = $('rShowOnRun'); so.textContent = S.cfg.showOnRun ? '✓ Reel shown on page 2' : 'Show reel on page 2'; so.classList.toggle('primary', S.cfg.showOnRun);
+    $('rShowHint').textContent = S.cfg.showOnRun
+      ? 'Page 2 shows the reel depth; tap it for the full view. Turn this off before the tablet goes to a customer.'
+      : 'Off: nothing about the reel shows on page 2 (customer tablets). While a run records, holding the RECORDING band opens the view anyway.';
+    renderLine();
+    drawPlot();
+  }
+  function renderLine(){
+    const line = $('reelLine'), L = S.log;
+    line.hidden = !(S.cfg.showOnRun || L);
+    if (line.hidden) return;
+    const conn = S.phase === 'connected';
+    $('rlDepth').hidden = $('rlSpeed').hidden = !conn;
+    if (conn){
+      $('rlDepth').textContent = depthTxt(S.depthM, [1, 2]);
+      $('rlSpeed').textContent = (!S.moving ? '■' : S.direction === 'down' ? '▼' : '▲') + ' ' + speedTxt(S.speedMps, [1, 2]);
+    }
+    $('rlState').textContent = (L ? 'logging ' + (L.runs.join(' + ') || L.label)
+      : conn ? 'no reel log - tap to start one' : S.phase === 'idle' ? 'reel not connected - tap to pair' : 'reel ' + S.phase + '…') + (S.sim ? ' · SIM' : '');
+  }
+  function renderEvents(){
+    const box = $('rEvents'); if (!box) return;
+    if (!S.events.length){ box.innerHTML = '<div class="rev rdim">nothing yet - PAIR the reel (or SIM), then START LOG</div>'; return; }
+    box.replaceChildren(...S.events.map(e => { const d = document.createElement('div'); d.className = 'rev' + (e.tone ? ' ' + e.tone : '');
+      d.textContent = hms(e.at) + '  ' + e.text; return d; }));
+  }
+  function renderProbe(){
+    const now = Date.now(), L = S.log;
+    const rows = [
+      ['in the hole', out.length ? [...out].sort((a, b) => a.at - b.at).map(o => `${o.label} · ${o.serial} · ${clock((now - o.at) / 1000)}`).join('\n') : 'no probe out'],
+      ['on the cable', !linkUp() ? 'no probe' : recording && out.length ? `${probeSerial()} · recording ${out[out.length - 1].label} · ${clock((now - out[out.length - 1].at) / 1000)}` : `${probeSerial()} · not recording`],
+      ['samples', recording ? (storedRecords || 0).toLocaleString('en-US') : '–'],
+      ['battery', recording && el('sBat').textContent !== '—' ? (parseFloat(el('sBat').textContent)).toFixed(2) + ' V' : '–'],
+      ['field personnel', '–'],
+      ['reel log', L ? `${L.runs.join(' + ') || L.label} · ${L.samples} rows · ${L.cs} check shots` + (L.auto ? ' · closes with the last probe' : ' · started by hand')
+        : S.last ? `last: ${S.last.probe_run} · ${S.last.n_samples} rows · max ${S.last.max_depth_ft.toFixed(1)} ft` : 'none'],
+      ['sheave', `${S.cfg.circIn.toFixed(3)} in · ${mPerRev(S.cfg.circIn).toFixed(4)} m/rev`]];
+    const box = $('rProbe');
+    box.replaceChildren(...rows.map(([k, v]) => { const d = document.createElement('div'); d.className = 'rkv';
+      const a = document.createElement('span'); a.className = 'k'; a.textContent = k.toUpperCase();
+      const b = document.createElement('span'); b.className = 'v'; b.textContent = v; d.append(a, b); return d; }));
+    const p = document.createElement('div'); p.className = 'ctlhint'; p.style.marginTop = '8px'; p.style.fontSize = '13px';
+    p.textContent = 'With the reel connected, the first probe\'s START on page 2 opens a reel log for the run by itself (depth zeroed at the top). Every probe\'s start and stop is marked in it, and it closes when the last probe of the run is stopped. The files sit beside the run in the runs folder (Data Management), else they go to Downloads as a ZIP, as reel_logger.py writes them.';
+    box.append(p);
+  }
+
+  /* ── the plot: depth (0 at the top) against elapsed seconds, down blue, up amber, check shots diamonds ── */
+  const nice = x => { const e = Math.pow(10, Math.floor(Math.log10(x || 1))), m = x / e; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * e; };
+  const tickLbl = v => Math.abs(v) >= 100 ? String(Math.round(v)) : String(+v.toFixed(1));
+  function thin(idx, n){ if (idx.length <= n) return idx; const k = Math.ceil(idx.length / n), o = idx.filter((_, i) => i % k === 0);
+    if (o[o.length - 1] !== idx[idx.length - 1]) o.push(idx[idx.length - 1]); return o; }
+  let plotKey = '';
+  function drawPlot(){
+    const svg = $('rPlot'); if (!svg || !$('tab-reel').classList.contains('on')) return;
+    const box = $('rPlotBox'), w = box.clientWidth - 2, h = box.clientHeight - 2;
+    if (w <= 0 || h <= 0) return;
+    const ft = isFt(), key = [S.rev, w, h, ft, trace.t.length].join(',');
+    if (key === plotKey) return; plotKey = key;
+    const k = ft ? FT : 1, L = 52, T = 12, pw = Math.max(40, w - 52 - 12), ph = Math.max(40, h - 12 - 34);
+    const n = trace.t.length;
+    const xMax = Math.max(60, trace.t[n - 1] || 0);
+    const yRaw = Math.max(ft ? 10 : 3, ...trace.d.map(d => d * k), ...trace.shots.map(s => s.d * k));
+    const yStep = nice(yRaw / 5), yMax = Math.ceil(yRaw * 1.04 / yStep) * yStep;
+    const xs = t => L + t / xMax * pw, ys = v => T + v / yMax * ph;
+    const xStep = nice(xMax / 5);
+    const o = [`<rect x="0" y="0" width="${w}" height="${h}" fill="var(--bg)"/>`];
+    const grid = 'stroke="#3a4a58" stroke-opacity=".5" stroke-width="1"', txt = 'font-size="11" fill="var(--dim)" font-family="var(--panelface)"';
+    for (let v = 0; v <= yMax + 1e-9; v = +(v + yStep).toFixed(6)){
+      o.push(`<line x1="${L}" x2="${L + pw}" y1="${ys(v)}" y2="${ys(v)}" ${grid}/><text x="${L - 6}" y="${ys(v) + 4}" ${txt} text-anchor="end">${tickLbl(v)}</text>`); }
+    for (let v = 0; v <= xMax + 1e-9; v = +(v + xStep).toFixed(6)){
+      o.push(`<line x1="${xs(v)}" x2="${xs(v)}" y1="${T}" y2="${T + ph}" ${grid}/><text x="${xs(v)}" y="${T + ph + 15}" ${txt} text-anchor="middle">${tickLbl(v)}</text>`); }
+    o.push(`<rect x="${L}" y="${T}" width="${pw}" height="${ph}" fill="none" stroke="#3a4a58" stroke-width="1"/>`);
+    // the trace, split where the direction changes
+    const idx = thin([...Array(n).keys()], 900);
+    let seg = [], segDir = null;
+    const flush = () => { if (seg.length > 1) o.push(`<polyline points="${seg.join(' ')}" fill="none" stroke-width="2" stroke-linejoin="round" stroke="${segDir === 'up' ? 'var(--rup)' : 'var(--rdown)'}"/>`); };
+    for (const i of idx){
+      const dr = trace.dir[i] === 'up' ? 'up' : 'down';
+      if (dr !== segDir){ flush(); seg = []; segDir = dr; }
+      seg.push(xs(trace.t[i]).toFixed(1) + ',' + ys(trace.d[i] * k).toFixed(1));
+    }
+    flush();
+    for (const s of trace.shots){ const x = xs(s.t), y = ys(s.d * k);
+      o.push(`<polygon points="${x},${y - 6} ${x + 6},${y} ${x},${y + 6} ${x - 6},${y}" fill="var(--rshot)" stroke="var(--ink)" stroke-width="1"/>`); }
+    o.push(`<text x="${L + pw / 2}" y="${h - 4}" ${txt} text-anchor="middle">Elapsed (s)</text>`);
+    o.push(`<text x="12" y="${T + ph / 2}" ${txt} text-anchor="middle" transform="rotate(-90 12 ${T + ph / 2})">${ft ? 'Depth (ft)' : 'Depth (m)'}</text>`);
+    [['down', 'var(--rdown)'], ['up', 'var(--rup)'], ['check shot', 'var(--rshot)']].forEach(([lab, c], i) => {
+      o.push(`<rect x="${L + pw - 104}" y="${20 + 16 * i}" width="16" height="3" fill="${c}"/><text x="${L + pw - 82}" y="${25 + 16 * i}" ${txt}>${lab}</text>`); });
+    if (n === 0) o.push(`<text x="${L + pw / 2}" y="${T + ph / 2}" font-size="13" fill="var(--dim)" text-anchor="middle">the trace starts with a log (START LOG, or START on page 2)</text>`);
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.innerHTML = o.join('');
+  }
+
+  /* ── buttons ── */
+  function wire(){
+    if (!$('reelView')) return;
+    $('rBack').onclick = () => showTab('bore');
+    $('rPair').onclick = () => pair();
+    $('rDisc').onclick = () => disconnect();
+    $('rSim').onclick = () => (S.sim ? disconnect() : simulate());
+    $('rCircDn').onclick = () => setCirc(S.cfg.circIn - 0.125);
+    $('rCircUp').onclick = () => setCirc(S.cfg.circIn + 0.125);
+    const ci = $('rCirc');
+    ci.onfocus = () => { circEditing = true; ci.select(); };
+    const commit = () => { circEditing = false; const v = parseFloat(ci.value);
+      if (Number.isFinite(v) && v >= 1 && v <= 200 && Math.abs(v - S.cfg.circIn) > 1e-6) setCirc(v); else ci.value = S.cfg.circIn.toFixed(3); };
+    ci.onblur = commit; ci.onchange = commit; ci.onkeydown = e => { if (e.key === 'Enter') ci.blur(); };
+    $('rCal').onclick = openCal;
+    $('rStart').onclick = async () => {
+      if (S.log) return;
+      const ok = await startLog(startFor(false), true);
+      if (!ok){ if (!S.log) alert('Reel log\n\nCould not start the reel log - see the event log.'); return; }
+      for (const o of [...out].sort((a, b) => a.at - b.at)) await probeIn(o, null, o.at);
+    };
+    $('rStop').onclick = async () => {
+      const res = await stopLog();
+      if (res) alert(`Reel log saved\n\n${res.n_samples} samples · ${res.n_passes} passes · ${res.n_checkshots} check shots\nmax depth ${res.max_depth_ft.toFixed(1)} ft\n\n${S.last ? S.last.dir : ''}`);
+    };
+    $('rUnits').onclick = () => saveCfg({units: isFt() ? 'm' : 'ft'});
+    $('rDown').onclick = () => direction('down');
+    $('rUp').onclick = () => direction('up');
+    $('rZero').onclick = () => zero();
+    $('rShot').onclick = () => { const err = checkShot(); if (err) alert('No run\n\n' + err); };
+    $('rSync').onclick = () => { if (!S.log){ alert('No run\n\nStart a run before setting a sync mark.'); return; } openSync(); };
+    $('rTabLog').onclick = () => { uiTab = 'log'; render(); };
+    $('rTabProbe').onclick = () => { uiTab = 'probe'; render(); };
+    $('rShowOnRun').onclick = () => saveCfg({showOnRun: !S.cfg.showOnRun});
+    $('rOpenView').onclick = () => { showTab('reel'); $('reelView').scrollIntoView({block: 'start'}); };
+    $('reelLine').onclick = () => showTab('reel');
+    // "holding the RECORDING band opens the view anyway": here, holding Stop recording's card while a run records
+    let hold = null;
+    const band = $('newRun');
+    band.addEventListener('pointerdown', () => { if (recording) hold = setTimeout(() => showTab('reel'), 900); });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) band.addEventListener(ev, () => clearTimeout(hold));
+    // calibrate circumference
+    const cal = {start: null, stop: null};
+    function calRender(){
+      const conn = S.phase === 'connected';
+      const revs = cal.start == null ? 0 : (cal.stop == null ? S.cumRevs - cal.start : cal.stop - cal.start);
+      const len = parseFloat($('rCalLen').value);
+      const circ = cal.stop != null && revs > 0 && len > 0 ? len * 12 / revs : null;
+      $('rCalRevs').textContent = 'revolutions: ' + (cal.start == null ? '—' : revs);
+      $('rCalWarn').hidden = conn;
+      $('rCalStart').disabled = !conn || (cal.start != null && cal.stop == null);
+      $('rCalStop').disabled = cal.start == null || cal.stop != null;
+      $('rCalRes').textContent = cal.stop == null ? '—' : circ == null ? 'no revolutions counted' : `circumference = ${circ.toFixed(3)} in   (${ftPerRev(circ).toFixed(4)} ft/rev)`;
+      const ap = $('rCalApply'); ap.disabled = !circ; ap.classList.toggle('go', !!circ);
+      return circ;
+    }
+    function openCal(){ cal.start = cal.stop = null; calRender(); $('rCalDlg').showModal(); cal.t = setInterval(calRender, 250); }
+    $('rCalDlg').addEventListener('close', () => clearInterval(cal.t));
+    $('rCalStart').onclick = () => { cal.start = S.cumRevs; cal.stop = null; calRender(); };
+    $('rCalStop').onclick = () => { cal.stop = S.cumRevs; calRender(); };
+    $('rCalLen').oninput = calRender;
+    $('rCalCancel').onclick = () => $('rCalDlg').close();
+    $('rCalApply').onclick = () => { const c = calRender(); if (!c) return;
+      setCirc(c); event(`calibrated circumference = ${c.toFixed(3)} in`, 'ok'); $('rCalDlg').close(); };
+    // sync mark
+    function openSync(){ $('rSyncText').value = ''; syncRender(); $('rSyncDlg').showModal(); }
+    function syncRender(){ const m = $('rSyncMark'), ok = !!$('rSyncText').value.trim(); m.disabled = !ok; m.classList.toggle('go', ok); }
+    function mark(label){ const err = syncMark((label || '').trim() || 'sync'); if (err) alert('No run\n\n' + err); $('rSyncDlg').close(); }
+    for (const b of $('rSyncPresets').querySelectorAll('button')) b.onclick = () => mark(b.textContent);
+    $('rSyncText').oninput = syncRender;
+    $('rSyncText').onkeydown = e => { if (e.key === 'Enter' && $('rSyncText').value.trim()) mark($('rSyncText').value); };
+    $('rSyncCancel').onclick = () => $('rSyncDlg').close();
+    $('rSyncMark').onclick = () => mark($('rSyncText').value);
+    for (const id of ['runJob', 'runBore', 'runNum', 'runTube']) el(id).addEventListener('input', render);
+    addEventListener('resize', () => { plotKey = ''; drawPlot(); });
+    $('rWebNote').textContent = !navigator.bluetooth
+      ? 'This browser cannot use Bluetooth, so the reel cannot connect here' + (location.protocol === 'http:' && !/^(localhost|127\.)/.test(location.hostname)
+          ? ' (the probe\'s own page at 10.10.10.10 is not a secure page). Open egeozgul.com/logger in Chrome for the reel.' : '. Use Chrome on Android or a computer.') + ' SIM still works.'
+      : 'The browser\'s Bluetooth chooser lists the reels that are awake (spin the reel ~2 turns first); it replaces the tablet\'s PICK THE REEL list. The last reel is tried first.';
+  }
+  async function init(){
+    wire(); renderEvents(); render();
+    setInterval(tick, 1000); setInterval(simStep, 1000);
+    recover();
+    try {                                                // the last reel, for PAIR and for reconnecting by itself
+      if (S.cfg.id && navigator.bluetooth && navigator.bluetooth.getDevices){
+        const ds = await navigator.bluetooth.getDevices(); known = ds.find(d => d.id === S.cfg.id) || null; }
+    } catch (e) {}
+  }
+  init();
+  return {probeStatus, probeLink, recStarting, onTab: () => { plotKey = ''; render(); },
+    _test: {S, integ, parseCsc, cscPacket, onBytes, get log(){ return log; }, get trace(){ return trace; }, tick, simStep, get out(){ return out; }}};
+})();
 
 /* ── installable app ─────────────────────────────────────────────── */
 if('serviceWorker' in navigator){
