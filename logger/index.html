@@ -3524,13 +3524,26 @@ el('btnExportAll').onclick=exportAll;
    visualizer opened at #latest-export loads it straight away. The same
    code is in the visualizer; keep the two in step. */
 const XDB='borelogger', XSTORE='exports', XKEY='latest';
+// One browser database 'borelogger' holds everything this site keeps in the browser, so every page that
+// opens it (the logger: kept runs 'meta'/'data' and the export hand-off 'exports'; the visualizer: the
+// export hand-off) opens the SAME version and creates EVERY store. A database's stores can only be made
+// when it is opened at a higher version than it has: at version 1 each feature made only its own stores
+// and whichever opened first left the other without its stores ("object store not found").
+// Adding a store: raise BLDB_VER and add it here AND in the other page (logger/index.html, visualizer/index.html).
+const BLDB_VER = 2;
+function bldbUpgrade(db){
+  if(!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', {keyPath:'key'});   // kept runs (logger)
+  if(!db.objectStoreNames.contains('data')) db.createObjectStore('data');                    // key -> ArrayBuffer
+  if(!db.objectStoreNames.contains('exports')) db.createObjectStore('exports');              // latest export hand-off
+}
+// a newer page that needs a higher version must not wait on a connection held open here
+function bldbReady(db){ db.onversionchange = () => db.close(); return db; }
 function xdbOpen(){
   return new Promise((res,rej)=>{
     let r;
-    try{ r=indexedDB.open(XDB,1); }catch(e){ rej(e); return; }
-    r.onupgradeneeded=()=>{ if(!r.result.objectStoreNames.contains(XSTORE))
-                              r.result.createObjectStore(XSTORE); };
-    r.onsuccess=()=>res(r.result);
+    try{ r=indexedDB.open(XDB,BLDB_VER); }catch(e){ rej(e); return; }
+    r.onupgradeneeded=()=>bldbUpgrade(r.result);
+    r.onsuccess=()=>res(bldbReady(r.result));
     r.onerror=()=>rej(r.error||new Error('storage unavailable'));
     r.onblocked=()=>rej(new Error('storage busy in another tab'));
   });
@@ -7720,7 +7733,7 @@ requestAnimationFrame(tick);
    has, so pressing Upload twice is harmless. */
 var localIndex = new Map();          // run key -> meta (no bytes)
 var LDB = null;
-const DB_NAME = 'borelogger', DB_VER = 1;
+const DB_NAME = 'borelogger';                 // the site's one browser database: version and stores at BLDB_VER
 
 function runKey(s){
   // the probe's name plus where and when the run started: unique per run
@@ -7779,13 +7792,9 @@ function ldbOpen(){
   if(LDB) return Promise.resolve(LDB);
   return new Promise((res, rej) => {
     let r;
-    try{ r = indexedDB.open(DB_NAME, DB_VER); }catch(e){ return rej(e); }
-    r.onupgradeneeded = () => {
-      const db = r.result;
-      if(!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', {keyPath:'key'});
-      if(!db.objectStoreNames.contains('data')) db.createObjectStore('data');   // key -> ArrayBuffer
-    };
-    r.onsuccess = () => { LDB = r.result; res(LDB); };
+    try{ r = indexedDB.open(DB_NAME, BLDB_VER); }catch(e){ return rej(e); }
+    r.onupgradeneeded = () => bldbUpgrade(r.result);      // every store of the site's database (see BLDB_VER)
+    r.onsuccess = () => { LDB = bldbReady(r.result); LDB.addEventListener('versionchange', () => { LDB = null; }); res(LDB); };
     r.onerror = () => rej(r.error);
   });
 }
