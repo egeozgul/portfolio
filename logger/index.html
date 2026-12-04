@@ -8819,7 +8819,16 @@ function verifyOk(v, file){
   }
   return VERIFY.broken;
 }
-async function uploadInbox(key){
+// one upload per run at a time: the automatic upload and the queue (Upload buttons, login, job code,
+// back online) can both pick the same run; a second request waits for the one under way and gets its answer
+const inboxUpBusy = new Map();
+function uploadInbox(key){
+  if(inboxUpBusy.has(key)) return inboxUpBusy.get(key);
+  const p = uploadInboxNow(key).finally(() => inboxUpBusy.delete(key));
+  inboxUpBusy.set(key, p);
+  return p;
+}
+async function uploadInboxNow(key){
   const m = localIndex.get(key);
   if(!m) return true;
   const st = INBOX_ST ? INBOX_ST.get(key) : null, job = (INBOX.job || '').trim() || 'nojob';   // no job code: nojob__…
@@ -8849,7 +8858,14 @@ async function uploadInbox(key){
   let fails = 0;
   for(const n of runNamesFor(m.session, m.probe)){
     const file = jobPart(job)+'__'+n, r = await putInbox(file, buf);
-    if(r.already){ if(!INBOX_ST) return done(file, null, true); continue; }   // that name holds another file: the next name
+    if(r.already){                                    // that name is taken: by this same run (same bytes), or by another file
+      if(!INBOX_ST) return done(file, null, true);
+      // only a checksum compared now counts: an answer "verified before" (already) or "large" says nothing about
+      // these bytes, and taking another run's file for this one would leave this run never uploaded
+      if(canCheck){ const v = await probeRpc('inbox_verify', {p_path: file, p_md5: md5});
+                    if(v && v.found && v.verified && !v.already) return done(file, v, true); }
+      continue;                                       // another file: the next name
+    }
     if(!canCheck) return done(file, null, false);
     const v = await probeRpc('inbox_verify', {p_path: file, p_md5: md5});
     if(verifyOk(v, file)) return done(file, v, false);
