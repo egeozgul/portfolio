@@ -221,6 +221,7 @@ a.dbitem{ color:inherit; text-decoration:none; }
 .libtable .c-st .tag + .tag{ margin-left:4px; }
 .libtable .c-proj{ max-width:280px; overflow:hidden; text-overflow:ellipsis; }
 .libtable td.c-when, .libtable td.c-size, .libtable td.c-probe{ color:var(--dim); }
+.libtable td.c-serial{ white-space:nowrap; font-variant-numeric:tabular-nums; }
 .libtable .c-size, .libtable .c-runs, .libtable .c-depth, .libtable .c-err, .libtable .c-dur, .libtable .c-samples{ text-align:right; font-variant-numeric:tabular-nums; }
 .libtable th.c-size button, .libtable th.c-runs button, .libtable th.c-depth button, .libtable th.c-err button, .libtable th.c-dur button, .libtable th.c-samples button{ justify-content:flex-end; }
 .vh{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
@@ -2248,7 +2249,7 @@ async function dbLoadList(){
       items.push({key:'run:'+r.id+':'+f.path, src:'run', title:r.run||f.name, bore:r.bore||'', boreId:r.bore_id || [r.project_id||r.project||'', r.bore||''].join('/'),
         project:r.project||'', code:r.project_code||'',
         client:r.client||'', status:r.status, accepted:r.accepted, stations:r.stations, when:r.field_started_at||r.created_at,
-        size:f.bytes, bucket, path:f.path, filename:f.name});
+        size:f.bytes, bucket, path:f.path, filename:f.name, notes:r.notes||'', via:r.via||''});
     }
   }catch(e){ problems.push('runs: '+e.message); }
   // calibrations in the database (device_calibrations, field_calibrations)
@@ -2285,6 +2286,8 @@ async function dbLoadList(){
   try{ flags = await dbJson('/rest/v1/rpc/staff_dataset_flags', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'}); }
   catch(e){ flags = null; }
   if(gen !== dbGen) return;                  // signed out or reloaded meanwhile
+  const idSerial = serialsById(items);
+  for(const it of items) Object.assign(it, serialOf(it, idSerial));
   garbageOn = Array.isArray(flags);
   garbage = new Set((flags||[]).map(f => f.bucket+'/'+f.path));
   for(const it of items) it.garbage = !!(it.bucket && garbage.has(it.bucket+'/'+it.path));
@@ -2293,9 +2296,47 @@ async function dbLoadList(){
   dbRender();
   openFromUrl();
 }
+/* The device serial of each file, for the tables. In order of trust:
+   - a file in a probe inbox: its folder, which is the probe account's own serial (the database sets it
+     from the login, the app cannot choose it);
+   - a run on a bore: the "(ESP32-LOG-<n>, <serial>)" the logger app writes into the run's note;
+   - else the device number the app puts at the end of every file name (ESP32-LOG-<n>), looked up in the
+     probes' device calibration files, each of which holds both device_id and serial (only if every
+     file for that number names the same serial);
+   - else none: the cell shows a dash. */
+function serialsById(items){
+  const m = new Map();
+  for(const it of items) if(it.src==='devcal' && it.content){
+    let d = null; try{ d = JSON.parse(it.content); }catch(e){}
+    if(!d || !Number.isInteger(d.device_id) || typeof d.serial!=='string' || !d.serial) continue;
+    const had = m.get(d.device_id); m.set(d.device_id, had===undefined || had===d.serial ? d.serial : null);
+  }
+  return m;
+}
+const SERIAL_RE = /^[A-Za-z0-9_-]{1,40}$/;
+function serialOf(it, idSerial){
+  if(it.bucket==='probe-inbox' && it.probe) return {serial:it.probe, serialHow:'the probe inbox it was uploaded to'};
+  if(it.src==='devcal' || it.src==='fieldcal') return {serial:it.probe||'', serialHow:'the calibration file'};
+  const n = /\(ESP32-LOG-\d+,\s*([A-Za-z0-9_-]{1,40})\)/.exec(it.notes||'');
+  if(n) return {serial:n[1], serialHow:'the upload note'};
+  if(/^BL-/.test(it.via||'') && SERIAL_RE.test(it.via)) return {serial:it.via, serialHow:'the probe account that uploaded it'};
+  const tail = metaFromName(it.filename||'').probe || '', d = /^ESP32-LOG-(\d+)$/.exec(tail);
+  if(d){ const s = idSerial && idSerial.get(+d[1]);
+         return s ? {serial:s, serialHow:'device '+d[1]+' in the file name; its calibration file gives this serial'}
+                  : {serial:'', serialHow:'device '+d[1]+' in the file name, but no calibration file names its serial'}; }
+  if(/^BL-/.test(tail) && SERIAL_RE.test(tail)) return {serial:tail, serialHow:'the file name'};
+  return {serial:'', serialHow:'not recorded with this file'};
+}
+const serialsOf = list => [...new Set(list.map(r=>r.serial).filter(Boolean))];
+function serialCell(list){
+  const s = serialsOf(list);
+  if(!s.length) return `<span class="nil" title="${escH(list.length===1 ? list[0].serialHow : 'not recorded with these files')}">–</span>`;
+  return s.map(x => { const how = [...new Set(list.filter(r=>r.serial===x).map(r=>r.serialHow))].join('; ');
+                      return `<span title="${escH('From '+how)}">${escH(x)}</span>`; }).join(', ');
+}
 function dbRender(){
   const q = ($('dbQ').value||'').trim().toLowerCase();
-  const hit = it => !q || [it.title,it.bore,it.project,it.code,it.client,it.probe,it.filename,it.status,it.src==='devcal'?'device calibration':it.src==='fieldcal'?'field calibration':''].join(' ').toLowerCase().includes(q);
+  const hit = it => !q || [it.title,it.bore,it.project,it.code,it.client,it.probe,it.serial,it.filename,it.status,it.src==='devcal'?'device calibration':it.src==='fieldcal'?'field calibration':''].join(' ').toLowerCase().includes(q);
   const on = it => dbLoaded.has(it.key) && (state.datasets.some(d=>d.key===dbLoaded.get(it.key)) ||
     state.cals.some(c=>c.name===dbLoaded.get(it.key)) || state.fieldCals.some(f=>f.srcKey===dbLoaded.get(it.key)));
   const row = (it, link) => `<${link?'a':'button'} class="dbitem${on(it)?' on':''}" data-k="${escH(it.key)}" ${link?`href="${escH(openHref(it))}"`:'type="button"'}>
@@ -2323,6 +2364,7 @@ function dbRender(){
     return `<tr class="dbitem${boreOn(b)?' on':''}${allG?' garbage':''}" data-k="${escH(b.key)}">
       <td class="c-name"><a class="dslink" href="${escH(openHref('bore', b.id))}">${escH(b.title||'(no bore)')}</a>${ng?` <span class="tag gtag">${allG?'garbage':ng+' garbage'}</span>`:''}</td>
       <td class="c-proj" title="${escH([b.client, job].filter(Boolean).join(' · '))}">${job?escH(job):dash}</td>
+      <td class="c-serial">${serialCell(b.runs)}</td>
       <td class="c-runs" title="${escH(names)}">${b.runs.length}</td>
       <td class="c-depth">${depthCell}</td>
       <td class="c-err">${errCell}</td>
@@ -2342,6 +2384,7 @@ function dbRender(){
     const nCell = o ? (o.n||0).toLocaleString() : unread ? dash : wait;
     return `<tr class="dbitem${view.kind==='file'&&view.key===it.key&&state.datasets.length?' on':''}${isGarbage(it)?' garbage':''}" data-k="${escH(it.key)}">
       <td class="c-name" title="${escH([it.title, it.code&&('job '+it.code), it.probe, fmtKB(it.size)].filter(Boolean).join(' · '))}"><a class="dslink" href="${escH(openHref('open', it.key))}">${escH(bn.bore)}</a>${bn.run?` <span class="nil">${escH(bn.run)}</span>`:''}${isGarbage(it)?' <span class="tag gtag">garbage</span>':''}</td>
+      <td class="c-serial">${serialCell([it])}</td>
       <td class="c-depth">${depthCell}</td>
       <td class="c-err">${errCell}</td>
       <td class="c-samples">${nCell}</td>
@@ -2354,6 +2397,7 @@ function dbRender(){
     return `<tr class="dbitem" data-k="${escH(it.key)}">
       <td class="c-name"><a class="dslink" href="${escH(openHref('open', it.key))}">${escH(bn.bore||it.title)}</a>${bn.run?` <span class="nil">${escH(bn.run)}</span>`:''}</td>
       <td class="c-from">${it.src==='run' ? 'Bores'+(it.code?' <span class="nil">'+escH(it.code)+'</span>':'') : 'Probe inbox'}</td>
+      <td class="c-serial">${serialCell([it])}</td>
       <td class="c-depth">${o && o.depth != null ? `${(o.depth*3.28084).toFixed(0)} ft <span class="nil">${o.depth.toFixed(1)} m</span>` : dash}</td>
       <td class="c-samples">${o ? (o.n||0).toLocaleString() : dash}</td>
       <td class="c-when">${escH(it.stamp||fmtWhen(it.when))||dash}</td>
@@ -2370,14 +2414,14 @@ function dbRender(){
   const gItems = sortLib('garbage', dbItems.filter(i=>(i.src==='run'||i.src==='inbox') && isGarbage(i) && hit(i)));
   $('dbList').innerHTML =
     `<h2 class="libh">Bores<small>${bores.length}</small></h2>`+
-    table('bores', [['name','Bore'],['proj','Job'],['runs','Datasets'],['depth','Max depth'],['err','Errors'],['dur','Duration'],['samples','Samples'],['st','Status'],['when','Last recorded'],['size','Size']], bores, boreRow,
+    table('bores', [['name','Bore'],['proj','Job'],['serial','Device serial'],['runs','Datasets'],['depth','Max depth'],['err','Errors'],['dur','Duration'],['samples','Samples'],['st','Status'],['when','Last recorded'],['size','Size']], bores, boreRow,
           q?'No bore matches.':'No runs with a raw file are visible to this login.')+
     `<h2 class="libh">Waiting in probe inboxes<small>${inbox.length}</small><span class="sub">uploaded from the field, not on a bore yet</span></h2>`+
-    table('inbox', [['name','Bore'],['depth','Max depth'],['err','Errors'],['samples','Samples'],['when','Recorded']], inbox, fileRow,
+    table('inbox', [['name','Bore'],['serial','Device serial'],['depth','Max depth'],['err','Errors'],['samples','Samples'],['when','Recorded']], inbox, fileRow,
           q?'No file matches.':'Empty: nothing uploaded from the field is waiting.')+
     (garbageOn ? `<details class="gbox" id="gBox"${gOpen?' open':''}><summary><span class="libh">Garbage<small>${gItems.length}</small></span>
         <span class="sub">hidden from the tables above, never deleted; move anything back at any time</span></summary>`+
-      table('garbage', [['name','Bore'],['from','From'],['depth','Max depth'],['samples','Samples'],['when','Recorded']], gItems, garbageRow,
+      table('garbage', [['name','Bore'],['from','From'],['serial','Device serial'],['depth','Max depth'],['samples','Samples'],['when','Recorded']], gItems, garbageRow,
             q?'No garbage matches.':'Nothing is marked as garbage.')+'</details>' : '');
   if($('gBox')) $('gBox').ontoggle = () => { gOpen = $('gBox').open; };
   for(const b of $('dbList').querySelectorAll('th button')) b.onclick = () => {
@@ -2556,6 +2600,7 @@ let view = {kind:null, key:null};               // what the viewer shows: a bore
 const SORT_KEY = {
   from: i => i.src || '',
   name: i => String(i.runs ? i.title : i.src==='run' ? (i.bore||'')+' '+i.title : boreOfNote(i.title).bore||'').toLowerCase(), probe: i => String(i.probe||'').toLowerCase(),
+  serial: i => (i.runs ? serialsOf(i.runs).sort().join(', ') : i.serial||'').toLowerCase() || '\uffff',
   st: i => i.runs ? i.runs.filter(r=>r.accepted).length : 0, runs: i => i.runs ? i.runs.length : 0,
   proj: i => String(i.runs ? [i.client,i.project].filter(Boolean).join(' ') : i.code||'').toLowerCase(),
   when: i => Date.parse(i.when) || 0, size: i => i.size || 0,
