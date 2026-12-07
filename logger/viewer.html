@@ -77,7 +77,7 @@ aside h2:first-child{ margin-top:0; }
 /* recordings */
 .dslist{ list-style:none; margin:0; padding:0; }
 .ds{
-  display:grid; grid-template-columns:auto 1fr; gap:2px 10px; align-items:start;
+  display:grid; grid-template-columns:auto minmax(0,1fr); gap:2px 10px; align-items:start;
   padding:8px 0; border-top:1px solid var(--soft);
 }
 .ds:first-child{ border-top:0; }
@@ -128,6 +128,23 @@ details.set summary{ cursor:pointer; font-weight:600; padding:4px 0; }
 .ds .paths .sub{ margin-right:2px; }
 .ds .paths .chip{ padding:1px 8px; font-size:12px; }
 .ds .paths .chip.reset{ border-style:dashed; color:var(--dim); }
+.ds .devcal{ grid-column:2; min-width:0; margin-top:6px; padding:6px 8px; border:1px solid var(--rule); border-radius:6px; display:grid; gap:5px; }
+.ds .devcal.off{ border-style:dashed; }
+.ds .devcal .hd{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 8px; font-size:13px; font-weight:600; }
+.ds .devcal .hd .ser{ font-weight:500; color:var(--dim); }
+.ds .devcal .one{ font-size:12.5px; overflow-wrap:anywhere; }
+.ds .devcal .sub{ font-size:12px; }
+.ds .devcal .warnline{ font-size:12px; color:var(--warn); }
+.ds .devcal select{ grid-column:auto; margin-top:0; width:100%; }
+.ds .devcal .hd .ser{ white-space:nowrap; }
+.switch{ display:inline-flex; align-items:center; gap:7px; border:1px solid var(--rule); background:var(--panel); border-radius:999px;
+  padding:3px 10px 3px 4px; font-size:12.5px; font-weight:600; cursor:pointer; flex:none; color:var(--dim); }
+.switch .knob{ width:30px; height:16px; border-radius:999px; background:var(--rule); position:relative; transition:background .15s; }
+.switch .knob::after{ content:''; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:#fff; transition:left .15s; }
+.switch[aria-checked="true"]{ border-color:var(--accent); color:var(--accent); }
+.switch[aria-checked="true"] .knob{ background:var(--accent); }
+.switch[aria-checked="true"] .knob::after{ left:16px; }
+.switch:disabled{ opacity:.5; cursor:default; }
 .ds .botcut{ grid-column:2; display:flex; align-items:center; gap:6px; margin-top:5px; }
 .ds .botcut input{ width:72px; padding:2px 5px; border:1px solid var(--rule); border-radius:4px; background:var(--paper); font-size:13px; }
 
@@ -594,6 +611,8 @@ function readCalibration(json){
   cal.cal_version = Number.isInteger(src.cal_version) ? src.cal_version : (Number.isInteger(json.cal_version)?json.cal_version:null);
   cal.cal_date = typeof src.cal_date==='string' ? src.cal_date : (typeof json.cal_date==='string'?json.cal_date:'');
   cal.device_id = Number.isInteger(json.device_id) ? json.device_id : (Number.isInteger(src.device_id)?src.device_id:null);
+  const str = k => typeof json[k]==='string' && json[k] ? json[k] : (typeof src[k]==='string' ? src[k] : '');
+  cal.serial = str('serial'); cal.when = str('calibrated_at');
   return {cal, warn, found};
 }
 
@@ -1227,12 +1246,12 @@ function loadSettings(){
   }catch(e){}
 }
 function saveCals(){
-  try{ localStorage.setItem('bsv-cals', JSON.stringify(state.cals.map(c=>({name:c.name, text:c.text})))); }catch(e){}
+  try{ localStorage.setItem('bsv-cals', JSON.stringify(state.cals.map(c=>({name:c.name, text:c.text, serial:c.serial||'', when:c.when||''})))); }catch(e){}
 }
 function loadCals(){
   try{
     const arr = JSON.parse(localStorage.getItem('bsv-cals')||'[]');
-    for(const c of arr) addCalibration(c.name, c.text, true);
+    for(const c of arr) addCalibration(c.name, c.text, true, {serial:c.serial, when:c.when});
   }catch(e){}
 }
 
@@ -1289,28 +1308,106 @@ function addDataset(text, fileName){
   const name = (session!=null ? 'S'+session : fileName.replace(/\.(csv|txt)$/i,'')) + (note ? ' '+note : '');
   const used = new Set(state.datasets.map(d=>d.color));
   const color = PALETTE.find(c=>!used.has(c)) || PALETTE[id % PALETTE.length];
-  state.datasets.push({...p, id, key, name, session, color, visible: true,
-    type: m.type || '', calId: state.cals.length ? state.cals[state.cals.length-1].id : null, magSrc: null,
-    started: m.started_local || m.started_iso || ''});
+  const d = {...p, id, key, name, session, color, visible: true,
+    type: m.type || '', calId: null, calPick: null, calOn: true, serial: serialFromName(fileName), magSrc: null,
+    started: m.started_local || m.started_iso || ''};
+  state.datasets.push(d);
+  fitDevCal(d);
   return true;
 }
 
-function addCalibration(name, text, quiet){
+function addCalibration(name, text, quiet, opts){
+  opts = opts || {};
   let json;
-  try{ json = JSON.parse(text); }catch(e){ if(!quiet) status(name+' is not valid JSON: '+e.message, true); return; }
+  try{ json = JSON.parse(text); }catch(e){ if(!quiet) status(name+' is not valid JSON: '+e.message, true); return null; }
   const r = readCalibration(json);
-  if(r.error){ if(!quiet) status(name+': '+r.error+' — not a calibration file.', true); return; }
+  if(r.error){ if(!quiet) status(name+': '+r.error+' — not a calibration file.', true); return null; }
   const same = state.cals.find(c => c.text === text);
-  if(same){ if(!quiet) status(name+' is already loaded.'); return; }
+  if(same){
+    if(!same.serial && opts.serial) same.serial = opts.serial;
+    if(!same.when && opts.when) same.when = opts.when;
+    if(!quiet) status(name+' is already loaded.'); return same;
+  }
   const id = nextId++;
-  state.cals.push({id, name, text, cal:r.cal, warn:r.warn, found:r.found});
-  // recordings without one get this calibration
-  for(const d of state.datasets) if(d.calId == null) d.calId = id;
+  const c = {id, name, text, cal:r.cal, warn:r.warn, found:r.found,
+             serial: r.cal.serial || opts.serial || '', when: r.cal.when || opts.when || r.cal.cal_date || ''};
+  state.cals.push(c);
+  // recordings of this device that have none (and have it switched on) get one now
+  for(const d of state.datasets) if(d.calId == null && d.calOn !== false) fitDevCal(d);
   if(!quiet){
     status('Added calibration '+name+(r.warn.length ? ' with '+r.warn.length+' value(s) ignored.' : '.'), r.warn.length>0);
     if(state.mode === 'raw') setMode('cal');
   }
   saveCals(); refreshAll();
+  return c;
+}
+
+/* ---------- device calibration per recording ----------
+   A recording uses a device calibration of its own probe only (matched by serial). If the database
+   has one for that probe it is applied; with several, the newest one made before the recording is
+   chosen and the others are offered. Each recording has its own On/Off switch. */
+const calMs = c => { const t = Date.parse((c && c.when) || ''); return isFinite(t) ? t : NaN; };
+const byNewest = list => list.slice().sort((a,b) => (isFinite(calMs(b))?calMs(b):-Infinity) - (isFinite(calMs(a))?calMs(a):-Infinity));
+// this recording's own device calibrations; with no serial known, every one loaded
+function calsFor(d){ return byNewest(d.serial ? state.cals.filter(c => c.serial === d.serial) : state.cals); }
+// files that name no probe at all (added by hand): usable, never chosen by themselves when the probe has its own
+function unnamedCals(d){ return d.serial ? byNewest(state.cals.filter(c => !c.serial)) : []; }
+function defaultCalFor(d){
+  const own = calsFor(d), list = own.length ? own : unnamedCals(d);
+  if(list.length <= 1) return list[0] || null;
+  const t = startedMs(d);
+  if(isFinite(t)){ const before = list.find(c => isFinite(calMs(c)) && calMs(c) <= t); if(before) return before; }
+  return list[0];
+}
+const calUsable = (d, id) => id != null && (calsFor(d).some(c=>c.id===id) || unnamedCals(d).some(c=>c.id===id));
+// keeps the user's own choice while it is still one of the recording's own; otherwise picks again
+function fitDevCal(d){
+  if(!d.calUser || !calUsable(d, d.calPick)){ const c = defaultCalFor(d); d.calPick = c ? c.id : null; d.calUser = false; }
+  d.calId = d.calOn !== false ? d.calPick : null;
+}
+function setDevCal(d, on, pick){
+  if(pick !== undefined){ d.calPick = pick; d.calUser = true; }
+  d.calOn = !!on; fitDevCal(d);
+  if(d.calOn && d.calId != null && state.mode === 'raw') setMode('cal');
+  refreshAll();
+}
+// the probe's serial from a file name: "..._BL-A001.bin", or "..._ESP32-LOG-2" with a calibration naming device 2
+function serialFromName(fileName){
+  const tail = metaFromName(fileName || '').probe || '';
+  if(/^BL-[A-Za-z0-9_-]{1,36}$/.test(tail)) return tail;
+  const n = /^ESP32-LOG-(\d+)$/.exec(tail);
+  if(!n) return '';
+  const s = new Set(state.cals.filter(c => c.cal.device_id === +n[1] && c.serial).map(c => c.serial));
+  try{ if(!s.size && dbItems.length){ const x = serialsById(dbItems).get(+n[1]); if(x) s.add(x); } }catch(e){}
+  return s.size === 1 ? [...s][0] : '';
+}
+// every device calibration the database has for this recording's probe, added to Calibration
+async function loadDevCals(d){
+  let mine = [];
+  try{ mine = d.serial ? dbItems.filter(i => i.src==='devcal' && i.serial===d.serial) : []; }catch(e){ mine = []; }
+  const bad = [];
+  for(const it of mine){
+    const was = dbLoaded.get(it.key);
+    if(was && state.cals.some(c=>c.name===was)) continue;
+    try{
+      let text = it.content;
+      if(text == null && !it.table){                 // an older one in a probe inbox
+        const r = await dbFetch('/storage/v1/object/'+it.bucket+'/'+it.path.split('/').map(encodeURIComponent).join('/'));
+        if(!r.ok) throw new Error('HTTP '+r.status);
+        text = await r.text();
+      }
+      if(text == null) continue;
+      const c = addCalibration(it.filename, text, true, {serial:d.serial, when:it.when});
+      if(!c) throw new Error('not a calibration this page can read');
+      if(!c.serial) c.serial = d.serial;
+      dbLoaded.set(it.key, c.name);
+    }catch(e){ bad.push(it.filename+' ('+(e.message||e)+')'); }
+  }
+  d.devDb = mine.length;
+  fitDevCal(d);
+  if(d.calId != null && state.mode === 'raw') setMode('cal');
+  saveCals();
+  return bad;
 }
 
 /* ---------- computing ---------- */
@@ -1826,13 +1923,7 @@ function renderDatasetList(){
     bw.innerHTML = `<span class="sub">Straighten the last</span><input type="number" step="1" min="0" placeholder="off" value="${d.botFt>0?d.botFt:''}" aria-label="Feet at the bottom of ${esc(d.name)} to replace with a straight line"><span class="sub">ft${deepest>1 ? (d.botFt>0 ? ` (${Math.max(0,deepest-d.botFt).toFixed(0)}–${deepest.toFixed(0)} ft)` : ` of ${deepest.toFixed(0)}`) : ''}</span>`;
     bw.querySelector('input').onchange = e => { const v = parseFloat(e.target.value); d.botFt = v > 0 ? v : null; renderDatasetList(); renderMain(); };
     li.appendChild(bw);
-    if(state.cals.length){
-      const sel = document.createElement('select');
-      sel.setAttribute('aria-label','Calibration for '+d.name);
-      sel.innerHTML = '<option value="">No calibration</option>' + state.cals.map(c=>`<option value="${c.id}" ${c.id===d.calId?'selected':''}>${esc(c.name)}</option>`).join('');
-      sel.onchange = () => { d.calId = sel.value ? +sel.value : null; refreshAll(); };
-      li.appendChild(sel);
-    }
+    li.appendChild(devCalBox(d));
     if(state.fieldCals.some(usableFC) && d.hasMag){
       const ms = document.createElement('select'), auto = d.magSrc==null ? fieldFor(d) : null;
       ms.setAttribute('aria-label','Magnetometer iron for '+d.name);
@@ -1843,6 +1934,41 @@ function renderDatasetList(){
     }
     ul.appendChild(li);
   }
+}
+function calWhen(c){
+  const t = calMs(c);
+  return isFinite(t) ? new Date(t).toLocaleDateString([], {year:'numeric', month:'short', day:'numeric'}) : (c.cal.cal_date || 'no date');
+}
+const calLabel = c => calWhen(c) + (c.cal.cal_version!=null ? ' · v'+c.cal.cal_version : '') + ' · ' + c.name.replace(/\.json$/i,'');
+// the recording's device calibration: which one, and an On/Off switch
+function devCalBox(d){
+  const own = calsFor(d), other = unnamedCals(d), all = own.concat(other);
+  const pick = all.find(c=>c.id===d.calPick) || null, on = d.calOn !== false && !!pick;
+  const box = document.createElement('div'); box.className = 'devcal'+(on ? '' : ' off');
+  box.setAttribute('role','group'); box.setAttribute('aria-label','Device calibration for '+d.name);
+  const ser = d.serial ? `<span class="ser">${esc(d.serial)}</span>` : '';
+  let body = '';
+  if(!all.length){
+    body = `<div class="sub">${d.serial ? 'No device calibration for '+esc(d.serial)+(d.devDb===0 ? ' in the database.' : ' loaded.') : 'No device calibration loaded.'} Shown uncalibrated.</div>`;
+  } else if(all.length === 1){
+    body = `<div class="one" title="${esc(pick ? pick.name : all[0].name)}">${esc(calLabel(all[0]))}</div>`+
+           (d.serial ? `<div class="sub">The only device calibration for ${esc(d.serial)}${own.length ? '' : ' (a file that names no probe)'}.</div>` : '');
+  } else {
+    const opt = c => `<option value="${c.id}" ${pick && c.id===pick.id ? 'selected' : ''}>${esc(calLabel(c))}</option>`;
+    body = `<select aria-label="Device calibration for ${esc(d.name)}">`+
+      (own.length && other.length ? `<optgroup label="${esc(d.serial)}">${own.map(opt).join('')}</optgroup><optgroup label="Files that name no probe">${other.map(opt).join('')}</optgroup>`
+                                  : all.map(opt).join(''))+`</select>`+
+      `<div class="sub">${own.length > 1 ? own.length+' device calibrations for '+esc(d.serial || 'these probes')+': choose one.' : 'Choose one.'}`+
+      (own.length > 1 ? ' First chosen: the newest made before this recording.' : '')+`</div>`;
+  }
+  if(on && state.mode === 'raw') body += '<div class="warnline">Show is set to Uncalibrated above, so the plots ignore it.</div>';
+  box.innerHTML = `<div class="hd"><span>Device calibration ${ser}</span>`+
+    `<button class="switch" type="button" role="switch" aria-checked="${on}" ${all.length ? '' : 'disabled'} title="${on ? 'Applied: click to show this recording without it' : 'Not applied: click to apply it'}">`+
+    `<span class="knob" aria-hidden="true"></span><span>${on ? 'On' : 'Off'}</span></button></div>`+body;
+  box.querySelector('.switch').onclick = () => setDevCal(d, !on);
+  const sel = box.querySelector('select');
+  if(sel) sel.onchange = () => setDevCal(d, true, +sel.value);
+  return box;
 }
 function calValues(c){
   const a=c.cal.accel, m=c.cal.mag, f=v=>v.map(x=>+x.toFixed(4)).join(', ');
@@ -1855,16 +1981,22 @@ function renderCalList(){
   for(const c of state.cals){
     const used = state.datasets.filter(d=>d.calId===c.id).length;
     const div = document.createElement('div'); div.className='cal';
-    const tagline = [c.cal.cal_version!=null?'version '+c.cal.cal_version:'', c.cal.cal_date, c.cal.device_id!=null?'device '+c.cal.device_id:''].filter(Boolean).join(', ');
+    const tagline = [c.serial, c.cal.cal_version!=null?'version '+c.cal.cal_version:'', isFinite(calMs(c)) ? calWhen(c) : c.cal.cal_date, c.cal.device_id!=null?'device '+c.cal.device_id:''].filter(Boolean).join(', ');
     div.innerHTML = `<div class="hd"><b>${esc(c.name)}</b><span class="sub">${used} recording${used===1?'':'s'}</span></div>
       ${tagline?`<div class="sub">${esc(tagline)}</div>`:''}
       <div class="vals">${calValues(c)}</div>
       ${c.warn.length?`<div class="w">${c.warn.map(esc).join('<br>')} — defaults used for those.</div>`:''}
-      <div class="acts"><button class="btn small" data-a="all">Use for all recordings</button><button class="btn small" data-a="rm">Remove</button></div>`;
-    div.querySelector('[data-a=all]').onclick = () => { state.datasets.forEach(d=>d.calId=c.id); refreshAll(); };
+      <div class="acts"><button class="btn small" data-a="all">Use for all ${c.serial ? esc(c.serial)+' ' : ''}recordings</button><button class="btn small" data-a="rm">Remove</button></div>`;
+    div.querySelector('[data-a=all]').onclick = () => {
+      const fit = state.datasets.filter(d => calUsable(d, c.id));
+      fit.forEach(d => { d.calPick = c.id; d.calUser = true; d.calOn = true; fitDevCal(d); });
+      const skip = state.datasets.length - fit.length;
+      if(skip) status(skip+' recording'+(skip===1?' is':'s are')+' from another probe and kept '+(skip===1?'its':'their')+' own calibration.');
+      refreshAll(); };
     div.querySelector('[data-a=rm]').onclick = () => {
       state.cals = state.cals.filter(x=>x!==c);
-      state.datasets.forEach(d=>{ if(d.calId===c.id) d.calId = state.cals.length ? state.cals[0].id : null; });
+      for(const [k, v] of [...dbLoaded]) if(v===c.name && !state.cals.some(x=>x.name===v)) dbLoaded.delete(k);
+      state.datasets.forEach(fitDevCal);
       saveCals(); refreshAll(); };
     box.appendChild(div);
   }
@@ -2031,6 +2163,7 @@ function fieldFor(ds){
   let best = null, bd = Infinity;
   for(const f of state.fieldCals){
     if(!usableFC(f) || f.srcIds.includes(ds.id) || !isFinite(f.t) || f.fit.quality === 'Poor') continue;
+    if(f.serial && ds.serial && f.serial !== ds.serial) continue;        // another probe's iron
     const d = Math.abs(f.t - t); if(d < bd){ bd = d; best = f; }
   }
   return best;
@@ -2054,17 +2187,20 @@ function addFieldCal(dsList, quiet){
   const fc = {id:nextId++, srcKey, srcIds:dsList.map(d=>d.id), fit, t: ts.length ? Math.min(...ts) : NaN,
     started: dsList[0].started || '', pooled: dsList.length>1,
     name: dsList.length===1 ? dsList[0].name : 'pooled '+dsList.map(d=>d.session!=null?'S'+d.session:d.name).join(' + ')};
+  const sers = [...new Set(dsList.map(d=>d.serial||''))];
+  fc.serial = sers.length===1 ? sers[0] : '';
   state.fieldCals.push(fc);
   if(!quiet) status(fit.error ? 'Could not fit '+fc.name+': '+fit.error+'.' : 'Fitted '+fc.name+': '+fit.quality.toLowerCase()+', '+fit.spread.toFixed(2)+'% spread.', !!fit.error);
   saveFieldCals();
   return fc;
 }
 function saveFieldCals(){
-  try{ localStorage.setItem('bsv-fieldcals', JSON.stringify(state.fieldCals.filter(usableFC).map(f=>({name:f.name, srcKey:f.srcKey, fit:f.fit, t:f.t, started:f.started, pooled:f.pooled})))); }catch(e){}
+  try{ localStorage.setItem('bsv-fieldcals', JSON.stringify(state.fieldCals.filter(usableFC).map(f=>({name:f.name, srcKey:f.srcKey, fit:f.fit, t:f.t, started:f.started, pooled:f.pooled, serial:f.serial||''})))); }catch(e){}
 }
 function loadFieldCals(){
   try{ for(const f of JSON.parse(localStorage.getItem('bsv-fieldcals')||'[]'))
-         if(f && f.fit && Array.isArray(f.fit.hi)) state.fieldCals.push({...f, id:nextId++, srcIds:[], restored:true, t: f.t==null?NaN:f.t}); }catch(e){}
+         if(f && f.fit && Array.isArray(f.fit.hi)) state.fieldCals.push({...f, id:nextId++, srcIds:[], restored:true, t: f.t==null?NaN:f.t,
+           serial: f.serial || ((/^(BL-[A-Za-z0-9_-]{1,36}) field fit /.exec(f.name||'')||[])[1]) || ''}); }catch(e){}
 }
 /* dip while steady, with the lab accelerometer and this field iron */
 function fieldCalDip(fc){
@@ -2472,7 +2608,7 @@ async function dbOpenCal(it){
       const had = state.cals.find(c => c.text === text);         // already here (kept from an earlier visit)
       if(!had){
         const n0 = state.cals.length;
-        addCalibration(it.filename, text, true);
+        addCalibration(it.filename, text, true, {serial: it.serial || '', when: it.when || ''});
         if(state.cals.length === n0) throw new Error('it is not a calibration this page can read');
         saveCals(); if(state.mode === 'raw') setMode('cal');
       }
@@ -2482,7 +2618,7 @@ async function dbOpenCal(it){
       let o; try{ o = JSON.parse(text); }catch(e){ throw new Error('not JSON'); }
       const fit = fieldFitFrom(o), t = Date.parse(o.fitted_at || it.when), srcKey = 'db:'+(it.path || it.key);
       if(!state.fieldCals.some(f=>f.srcKey===srcKey))
-        state.fieldCals.push({id:nextId++, srcKey, srcIds:[], fit, t: isFinite(t) ? t : NaN, started:o.fitted_at||'', pooled:false,
+        state.fieldCals.push({id:nextId++, srcKey, srcIds:[], fit, t: isFinite(t) ? t : NaN, started:o.fitted_at||'', pooled:false, serial:(typeof o.serial==='string' && o.serial) || it.serial || '',
                               name:(o.serial||it.probe||'')+' field fit '+(it.stamp||''), restored:true});
       saveFieldCals();
       dbLoaded.set(it.key, srcKey);
@@ -2503,6 +2639,7 @@ async function dbOpenTumble(it){
     const before = new Set(state.datasets.map(d=>d.key));
     const res = addDataset(binToCsv(bin.buffer, meta), it.title.replace(/[\\/]/g,'-')+' (tumble).csv');
     if(res !== true && res !== 'already loaded') throw new Error(res);
+    for(const d of state.datasets) if(!before.has(d.key) && it.serial) d.serial = it.serial;
     const fresh = state.datasets.filter(d=>d.type==='calibration' && d.hasMag && !state.fieldCals.some(f=>f.srcIds.includes(d.id)));
     for(const d of fresh) addFieldCal([d], true);
     refreshAll();
@@ -2543,7 +2680,14 @@ async function dbOpen(it){
       refreshAll();
     }
     const added = state.datasets.find(d=>!before.has(d.key));
-    if(added) dbLoaded.set(it.key, added.key);
+    let calBad = [];
+    if(added){
+      dbLoaded.set(it.key, added.key);
+      if(it.serial) added.serial = it.serial;
+      calBad = await loadDevCals(added);
+      refreshAll();
+      if(calBad.length) status('Could not read the device calibration '+calBad.join(', ')+'.', true);
+    }
     dbSay(added ? 'Loaded '+it.title+'.' : it.title+' was already loaded.');
     dbRender();
   }catch(e){ dbSay('Could not open '+it.filename+': '+(e.message||e), true); }
