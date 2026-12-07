@@ -2136,13 +2136,13 @@ function renderMain(){
   if($('viewView').hidden) return;          // drawn when the viewer is opened (Plotly needs a visible box)
   if(typeof Plotly === 'undefined'){ status('The plotting library did not load; check the connection and reload.', true); return; }
   const Ls = layers();
-  const noCal = state.datasets.filter(d=>d.visible && !effectiveCal(d)).length;
   $('modeNote').textContent = state.mode==='raw' ? 'Showing data as recorded, with only the default magnetometer axis map applied.'
     : !state.cals.length ? 'No calibration loaded, so recordings are shown uncalibrated. Add a calibration file to compare.'
     : state.mode==='labfield' ? (state.fieldCals.some(usableFC) ? 'Solid lines use the field magnetometer iron, dotted lines the lab file alone. Recordings without field iron chosen show one line.' : 'No field calibration yet: fit one from a tumble recording below.')
-    : state.mode==='both' ? 'Solid lines are calibrated, dotted lines the same recording uncalibrated.'+(noCal?` ${noCal} visible recording(s) have no calibration chosen.`:'')
-    : noCal ? `${noCal} visible recording(s) have no calibration chosen and are shown uncalibrated.` : '';
+    : state.mode==='both' ? 'Solid lines are calibrated, dotted lines the same recording uncalibrated.'
+    : '';
   $('modeNote').textContent += northNote();
+  $('modeNote').hidden = !$('modeNote').textContent.trim();
   if(!Ls.length){ $('sumTable').innerHTML=''; Plotly.purge($('view3d')); $('plots').innerHTML='';
     $('v3note').textContent='Tick a recording on the left to show it.'; return; }
   render3d(Ls); renderSummary(Ls); renderStations(Ls); renderPlots(Ls);
@@ -2962,7 +2962,7 @@ function northNote(){
   const d = declInput();
   if(state.north==='true') return d ? ` Azimuths and positions are from true north, using a declination of ${d>0?'+':''}${d}° (${Math.abs(d)}° ${d<0?'west':'east'}).`
                                     : ' True north is chosen, but the declination is 0, so it is the same as magnetic north. Enter your declination under Settings, Orientation.';
-  return ' Azimuths and positions are from magnetic north.';
+  return '';
 }
 $('segNorth').onclick = e => { const b=e.target.closest('button'); if(!b) return;
   state.north = b.dataset.v; syncNorth(); saveSettings(); renderMain(); };
