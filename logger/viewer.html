@@ -66,6 +66,7 @@ main{ padding:16px 24px 48px; min-width:0; }
   .layout{ grid-template-columns: 1fr; }
   aside{ border-right:0; border-bottom:1px solid var(--rule); }
   main{ padding:14px 14px 40px; }
+  .vbar{ position:static; margin:-14px -14px 12px; padding:8px 14px; }
 }
 
 h2{ font-family:var(--cond); font-weight:600; font-size:18px; margin:22px 0 8px; }
@@ -108,7 +109,19 @@ details.set summary{ cursor:pointer; font-weight:600; padding:4px 0; }
 .field .hint{ grid-column:1 / -1; font-size:12px; color:var(--dim); margin-top:-4px; }
 
 /* view controls */
-.controls{ display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; margin-bottom:12px; }
+.controls{ display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; margin:0; }
+.vbar{ position:sticky; top:0; z-index:20; background:var(--paper); margin:-16px -24px 12px; padding:10px 24px 10px; border-bottom:1px solid var(--rule); display:grid; gap:8px; }
+.secnav{ display:flex; flex-wrap:wrap; gap:4px 18px; font-family:var(--cond); font-weight:600; font-size:15px; }
+.secnav a{ color:var(--dim); text-decoration:none; padding:2px 0; border-bottom:2px solid transparent; }
+.secnav a:hover,.secnav a:focus-visible{ color:var(--accent); border-bottom-color:var(--accent); }
+.group{ margin:26px 0 16px; scroll-margin-top:120px; }
+#secResults{ margin-top:6px; }
+.group > .ghead{ display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; border-bottom:1px solid var(--rule); padding-bottom:6px; margin-bottom:12px; }
+.group > .ghead h2{ margin:0; font-family:var(--cond); font-weight:600; font-size:21px; }
+.panel{ scroll-margin-top:120px; }
+.anchor{ display:block; position:relative; top:-120px; visibility:hidden; }
+#devCalPanel #calList{ display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:10px; }
+#devCalPanel .cal{ margin:0; }
 .seg{ display:inline-flex; border:1px solid var(--rule); border-radius:7px; overflow:hidden; background:var(--panel); }
 .seg button{ border:0; background:transparent; padding:5px 12px; cursor:pointer; font-size:14px; font-weight:500; }
 .seg button + button{ border-left:1px solid var(--rule); }
@@ -334,7 +347,6 @@ details.dbcals .dblist{ margin-top:6px; max-height:40vh; }
 <header class="top vtop">
   <button class="btn back" id="btnBack" type="button" aria-label="Back to all datasets"><span aria-hidden="true">←</span> All datasets</button>
   <div class="vname"><h1 id="vTitle">Dataset</h1><div class="what" id="vSub"></div></div>
-  <button class="btn" id="btnCal" type="button">Add calibration file</button>
   <input type="file" id="fileData" accept=".zip,.csv,.txt,.bin" multiple>
   <input type="file" id="fileCal" accept=".json,application/json" multiple>
 </header>
@@ -351,15 +363,6 @@ details.dbcals .dblist{ margin-top:6px; max-height:40vh; }
   <ul class="dslist" id="dsList"></ul>
   <div class="sub" id="dsEmpty">None loaded yet.</div>
   <p class="status" id="status" role="status" aria-live="polite"></p>
-
-  <h2>Calibration</h2>
-  <div id="calList"></div>
-  <details class="dbcals" id="dbCalBox">
-    <summary>Add from the office database <small id="dbCalCount"></small></summary>
-    <div class="dblist" id="dbCalList"></div>
-    <p class="status dbsay" id="dbCalStatus" role="status" aria-live="polite"></p>
-  </details>
-  <div class="sub" id="calEmpty">No calibration loaded. Data is shown as recorded, with the board’s default magnetometer axis map (x,−y,−z).</div>
 
   <h2>Settings</h2>
   <details class="set" open>
@@ -446,13 +449,22 @@ details.dbcals .dblist{ margin-top:6px; max-height:40vh; }
   </section>
 
   <div id="workspace" hidden>
-    <div class="controls">
+    <div class="vbar">
+    <nav class="secnav" aria-label="Sections of this page">
+      <a href="#secSummary">Summary</a><a href="#secTraj">Trajectory</a><a href="#secSta">Stations</a><a href="#secPlots">Plots</a><a href="#secCal">Calibration</a>
+    </nav>
+    <div class="controls" aria-label="What to show">
       <span><span class="ctl-label">Show</span>
         <span class="seg" id="segMode" role="group" aria-label="Calibration">
           <button data-v="raw" aria-pressed="false">Uncalibrated</button>
           <button data-v="cal" aria-pressed="true">Calibrated</button>
           <button data-v="both" aria-pressed="false">Both</button>
           <button data-v="labfield" aria-pressed="false">Lab vs field</button>
+        </span></span>
+      <span><span class="ctl-label">North</span>
+        <span class="seg" id="segNorth" role="group" aria-label="North reference">
+          <button data-v="mag" aria-pressed="true">Magnetic</button>
+          <button data-v="true" aria-pressed="false">True</button>
         </span></span>
       <span><span class="ctl-label">Survey</span>
         <span class="seg" id="segSurvey" role="group" aria-label="Survey data to show">
@@ -465,21 +477,17 @@ details.dbcals .dblist{ margin-top:6px; max-height:40vh; }
           <button data-v="up" aria-pressed="true">Up</button>
           <button data-v="merged" aria-pressed="true">Merged</button>
         </span></span>
-      <span><span class="ctl-label">North</span>
-        <span class="seg" id="segNorth" role="group" aria-label="North reference">
-          <button data-v="mag" aria-pressed="true">Magnetic</button>
-          <button data-v="true" aria-pressed="false">True</button>
-        </span></span>
-      <span><span class="ctl-label">Plot against</span>
-        <span class="seg" id="segX" role="group" aria-label="Horizontal axis">
-          <button data-v="t" aria-pressed="true">Time</button>
-          <button data-v="depth" aria-pressed="false">Depth</button>
-          <button data-v="i" aria-pressed="false">Sample</button>
-        </span></span>
+    </div>
     </div>
     <p class="note" id="modeNote"></p>
-
-    <section class="panel">
+    <section class="group" id="secResults">
+    <div class="ghead"><h2>Survey results</h2></div>
+    <section class="panel" id="secSummary">
+      <div class="phead"><h3>Summary</h3></div>
+      <div class="tablewrap"><table class="sum" id="sumTable"></table></div>
+      <p class="note">Quality columns: with a good calibration, |G| stays at 1 g with a small spread, and the field strength and dip barely change however the tube is turned.</p>
+    </section>
+    <section class="panel" id="secTraj">
       <div class="phead">
         <h3 id="v3title">Trajectory</h3>
         <span class="seg" id="seg3d" role="group" aria-label="3D view">
@@ -493,36 +501,54 @@ details.dbcals .dblist{ margin-top:6px; max-height:40vh; }
       <div id="view3d"></div>
       <p class="note" id="v3note"></p>
     </section>
-
-    <section class="panel" id="fcPanel">
-      <div class="phead"><h3>Field magnetometer calibration</h3>
-        <span style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-          <select id="fcSrc" aria-label="Recording to fit" style="max-width:260px;padding:3px 6px;border:1px solid var(--rule);border-radius:4px;background:var(--paper)"></select>
-          <button class="btn small" id="fcFit">Fit from this recording</button>
-          <button class="btn small" id="fcPool">Pool ticked</button></span></div>
-      <p class="note">A tumble recorded on site gives the magnetometer’s hard and soft iron as they were that day. Only the iron is replaced: the accelerometer corrections, chip tilt and the rotation between the chips still come from the lab file. Calibration sessions are fitted as soon as they load. Each recording then uses the field calibration nearest to it in time, or the one you choose under its name.</p>
-      <p class="sub" id="fcEmpty">No field calibration yet. Choose a tumble recording above and fit it.</p>
-      <div class="tablewrap"><table class="sum" id="fcTable" hidden></table></div>
-      <p class="note" id="fcAgree"></p>
-      <details id="fcCopyBox" hidden><summary>config.json for the board</summary>
-        <p class="sub" id="fcCopyFor"></p>
-        <textarea id="fcJson" rows="16" readonly style="width:100%;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:4px;padding:8px"></textarea></details>
-    </section>
-
     <section class="panel" id="staPanel">
+      <span id="secSta" class="anchor"></span>
       <div class="phead"><h3>Stations</h3><span class="sub" id="staCount"></span></div>
       <p class="note">Each pause while pulling is a station: its angles are averaged over the still part of the pause, so each one is a clean, separate reading. The continuous columns average the moving samples within the set distance of the same depth, from both the way down and the way up. The sentence above each table compares the stations with the merged continuous path.</p>
       <div id="staBody"></div>
     </section>
-
-    <section class="panel">
-      <div class="phead"><h3>Summary</h3></div>
-      <div class="tablewrap"><table class="sum" id="sumTable"></table></div>
-      <p class="note">Quality columns: with a good calibration, |G| stays at 1 g with a small spread, and the field strength and dip barely change however the tube is turned.</p>
     </section>
-
-    <div class="chips" id="plotChips" role="group" aria-label="Plots to show"></div>
-    <div class="plots" id="plots"></div>
+    <section class="group" id="secPlots">
+      <div class="ghead"><h2>Plots</h2>
+        <span><span class="ctl-label">Plot against</span>
+        <span class="seg" id="segX" role="group" aria-label="Horizontal axis">
+          <button data-v="t" aria-pressed="true">Time</button>
+          <button data-v="depth" aria-pressed="false">Depth</button>
+          <button data-v="i" aria-pressed="false">Sample</button>
+        </span></span>
+      </div>
+      <div class="chips" id="plotChips" role="group" aria-label="Plots to show"></div>
+      <div class="plots" id="plots"></div>
+    </section>
+    <section class="group" id="secCal">
+      <div class="ghead"><h2>Calibration</h2></div>
+      <section class="panel" id="devCalPanel">
+        <div class="phead"><h3>Device calibration files</h3>
+          <button class="btn small" id="btnCal" type="button">Add calibration file</button></div>
+        <p class="note">The lab calibration of each probe. A recording uses one of its own probe’s files, chosen under its name in Recordings.</p>
+      <div id="calList"></div>
+      <details class="dbcals" id="dbCalBox">
+        <summary>Add from the office database <small id="dbCalCount"></small></summary>
+        <div class="dblist" id="dbCalList"></div>
+        <p class="status dbsay" id="dbCalStatus" role="status" aria-live="polite"></p>
+      </details>
+      <div class="sub" id="calEmpty">No calibration loaded. Data is shown as recorded, with the board’s default magnetometer axis map (x,−y,−z).</div>
+      </section>
+      <section class="panel" id="fcPanel">
+        <div class="phead"><h3>Field magnetometer calibration</h3>
+          <span style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+            <select id="fcSrc" aria-label="Recording to fit" style="max-width:260px;padding:3px 6px;border:1px solid var(--rule);border-radius:4px;background:var(--paper)"></select>
+            <button class="btn small" id="fcFit">Fit from this recording</button>
+            <button class="btn small" id="fcPool">Pool ticked</button></span></div>
+        <p class="note">A tumble recorded on site gives the magnetometer’s hard and soft iron as they were that day. Only the iron is replaced: the accelerometer corrections, chip tilt and the rotation between the chips still come from the lab file. Calibration sessions are fitted as soon as they load. Each recording then uses the field calibration nearest to it in time, or the one you choose under its name.</p>
+        <p class="sub" id="fcEmpty">No field calibration yet. Choose a tumble recording above and fit it.</p>
+        <div class="tablewrap"><table class="sum" id="fcTable" hidden></table></div>
+        <p class="note" id="fcAgree"></p>
+        <details id="fcCopyBox" hidden><summary>config.json for the board</summary>
+          <p class="sub" id="fcCopyFor"></p>
+          <textarea id="fcJson" rows="16" readonly style="width:100%;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:4px;padding:8px"></textarea></details>
+      </section>
+    </section>
   </div>
 </main>
 </div>
