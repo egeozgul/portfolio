@@ -117,9 +117,12 @@ details.set summary{ cursor:pointer; font-weight:600; padding:4px 0; }
 .group{ margin:26px 0 16px; scroll-margin-top:120px; }
 #secResults{ margin-top:6px; }
 .group > .ghead{ display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; border-bottom:1px solid var(--rule); padding-bottom:6px; margin-bottom:12px; }
+.group .ghead.sub2{ display:flex; flex-wrap:wrap; gap:6px 14px; align-items:baseline; margin:22px 0 10px; }
+.group .ghead.sub2 h3{ margin:0; font-family:var(--cond); font-weight:600; font-size:18px; }
 .group > .ghead h2{ margin:0; font-family:var(--cond); font-weight:600; font-size:21px; }
 .panel{ scroll-margin-top:120px; }
 .anchor{ display:block; position:relative; top:-120px; visibility:hidden; }
+#rawPlots{ scroll-margin-top:120px; }
 #devCalPanel #calList{ display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:10px; }
 #devCalPanel .cal{ margin:0; }
 .seg{ display:inline-flex; border:1px solid var(--rule); border-radius:7px; overflow:hidden; background:var(--panel); }
@@ -451,7 +454,7 @@ details.dbcals .dblist{ margin-top:6px; max-height:40vh; }
   <div id="workspace" hidden>
     <div class="vbar">
     <nav class="secnav" aria-label="Sections of this page">
-      <a href="#secSummary">Summary</a><a href="#secTraj">Trajectory</a><a href="#secSta">Stations</a><a href="#secPlots">Plots</a><a href="#secCal">Calibration</a>
+      <a href="#secSummary">Summary</a><a href="#secTraj">Trajectory</a><a href="#secSta">Stations</a><a href="#secPlots">Plots</a><a href="#rawPlots">Raw data</a><a href="#secCal">Calibration</a>
     </nav>
     <div class="controls" aria-label="What to show">
       <span><span class="ctl-label">Show</span>
@@ -519,6 +522,8 @@ details.dbcals .dblist{ margin-top:6px; max-height:40vh; }
       </div>
       <div class="chips" id="plotChips" role="group" aria-label="Plots to show"></div>
       <div class="plots" id="plots"></div>
+      <div class="ghead sub2"><h3>Raw sensor data</h3><span class="sub">every channel the probe records, as recorded</span></div>
+      <div class="plots" id="rawPlots"></div>
     </section>
     <section class="group" id="secCal">
       <div class="ghead"><h2>Calibration</h2></div>
@@ -1223,10 +1228,16 @@ const PLOTS = [
   {id:'b', title:'Field strength |B|', note:'Should stay constant however the tube is turned.', unit:'µT', get:r=>r.b},
   {id:'dip', title:'Magnetic dip', note:'Fixed by location. A changing dip means the calibration or axis map is off.', unit:'°', get:r=>r.dip},
   {id:'roll', title:'Roll about the tube', note:'Gravity toolface: how far the tube has turned about its own axis.', unit:'°', get:r=>r.roll, wrap:true, range:[0,360]},
-  {id:'temp', title:'Temperature', note:'Solid: barometer. Dotted: IMU die, which the gyro bias follows.', unit:'°C', special:'temp', once:true},
-  {id:'vbat', title:'Battery', unit:'V', special:'vbat', once:true},
-  {id:'acc', title:'Accelerometer, tube frame', note:'Solid x, dashed y, dotted z.', unit:'g', special:'acc'},
-  {id:'mag', title:'Magnetometer, tube frame', note:'Solid x, dashed y, dotted z.', unit:'µT', special:'mag'},
+  {id:'acc', title:'Accelerometer, tube frame', note:'Corrected. Solid x, dashed y, dotted z.', unit:'g', special:'acc'},
+  {id:'mag', title:'Magnetometer, tube frame', note:'Corrected. Solid x, dashed y, dotted z.', unit:'µT', special:'mag'},
+  // raw sensor data: every channel the probe records, as recorded (chip axes, no calibration); always shown, under Raw sensor data
+  {id:'rawAcc', raw:true, title:'Accelerometer, raw', note:'As recorded, chip axes. Solid x, dashed y, dotted z.', unit:'g', special:'raw', once:true, keys:['ax','ay','az']},
+  {id:'rawGyro', raw:true, title:'Gyroscope, raw', note:'As recorded, chip axes. Solid x, dashed y, dotted z.', unit:'°/s', special:'raw', once:true, keys:['gx','gy','gz']},
+  {id:'rawMag', raw:true, title:'Magnetometer, raw', note:'As recorded, chip axes, before the axis map and calibration. Solid x, dashed y, dotted z.', unit:'µT', special:'raw', once:true, keys:['mx','my','mz']},
+  {id:'rawPress', raw:true, title:'Pressure, raw', note:'Barometer reading as recorded (depth above is computed from it).', unit:'hPa', special:'raw', once:true, keys:['press']},
+  {id:'temp', raw:true, title:'Temperature', note:'Solid: barometer. Dotted: IMU die, which the gyro bias follows.', unit:'°C', special:'temp', once:true},
+  {id:'vbat', raw:true, title:'Battery', unit:'V', special:'vbat', once:true},
+  {id:'health', raw:true, title:'Sensor status', note:'High: the sensor answered. Low: no reading in that record.', special:'health', once:true},
 ];
 
 /* ---------- settings ---------- */
@@ -1595,6 +1606,17 @@ function plotTraces(def, Ls){
     } else if(def.special === 'temp'){
       tr.push({type:'scattergl', mode:'lines', name:L.ds.name+' barometer', ...seriesXY(L, L.ds.d.temp), line:{color:L.ds.color, width:1.5}});
       tr.push({type:'scattergl', mode:'lines', name:L.ds.name+' IMU die', ...seriesXY(L, L.ds.d.itemp), line:{color:L.ds.color, width:1.2, dash:'dot'}});
+    } else if(def.special === 'raw'){
+      const dashes = ['solid','dash','dot'];
+      def.keys.forEach((k,j) => tr.push({type:'scattergl', mode:'lines', name:L.ds.name+(def.keys.length>1 ? ' '+'xyz'[j] : ''), ...seriesXY(L, L.ds.d[k]),
+        line:{color:L.ds.color, width:1.3, dash:dashes[j]}}));
+    } else if(def.special === 'health'){
+      const lanes = [['IMU', L.ds.badA, 2], ['Pressure', L.ds.badP, 1], ['Compass', L.ds.badM, 0]];
+      for(const [w, bad, lane] of lanes){
+        const y = Float64Array.from(bad, b => lane + (b ? 0 : 0.6));
+        tr.push({type:'scattergl', mode:'lines', name:L.ds.name+' '+w, ...seriesXY(L, y), line:{color:L.ds.color, width:1.4, shape:'hv'},
+                 hovertemplate:w+'<extra>'+L.ds.name+'</extra>'});
+      }
     } else if(def.special === 'vbat'){
       tr.push({type:'scattergl', mode:'lines', name:nameOnce, ...seriesXY(L, L.ds.d.vbat), line:{color:L.ds.color, width:1.5}});
     } else if(def.special === 'acc' || def.special === 'mag'){
@@ -1679,6 +1701,11 @@ function plotLayout0(def){
       return {xaxis:x, yaxis:y, annotations:northArrows()};
     }
     if(def.special === 'section'){ const y = ax('Depth (m)'); y.autorange='reversed'; return {xaxis:ax('Horizontal offset (m)'), yaxis:y}; }
+    if(def.special === 'health'){
+      const y = ax(''); y.range = [-0.3, 2.9]; y.tickvals = [0.3, 1.3, 2.3]; y.ticktext = ['Compass', 'Pressure', 'IMU']; y.zeroline = false;
+      const x = ax(xTitle()); if(state.xKey==='depth') x.autorange = true;
+      return {xaxis:x, yaxis:y};
+    }
     const y = ax(def.id==='azi' ? `Azimuth from ${northWord()} north (°)` : def.unit ? def.title+' ('+def.unit+')' : def.title);
     if(def.range) { y.range = def.range; y.tickvals=[0,90,180,270,360]; }
     if(def.revY) y.autorange = 'reversed';
@@ -1687,15 +1714,15 @@ function plotLayout0(def){
   });
 }
 function renderPlots(Ls){
-  const wrap = $('plots');
   for(const def of PLOTS){
+    const wrap = def.raw ? $('rawPlots') : $('plots');
     let box = $('plot-'+def.id);
-    if(!state.plots.has(def.id)){ if(box){ Plotly.purge(box.querySelector('.pd')); box.remove(); } continue; }
+    if(!def.raw && !state.plots.has(def.id)){ if(box){ Plotly.purge(box.querySelector('.pd')); box.remove(); } continue; }
     if(!box){
       box = document.createElement('div'); box.className='plot'; box.id='plot-'+def.id;
       box.innerHTML = `<h4>${def.title}</h4>${def.note?`<p class="pn">${def.note}</p>`:''}<div class="pd"></div>`;
       // keep the PLOTS order
-      const after = PLOTS.slice(PLOTS.indexOf(def)+1).map(p=>$('plot-'+p.id)).find(Boolean);
+      const after = PLOTS.slice(PLOTS.indexOf(def)+1).filter(p=>!!p.raw===!!def.raw).map(p=>$('plot-'+p.id)).find(Boolean);
       wrap.insertBefore(box, after || null);
     }
     // 2D plots are drawn as SVG ('scatter'), not WebGL: each WebGL plot takes one of the
@@ -1707,7 +1734,7 @@ function renderPlots(Ls){
 }
 function renderChips(){
   const c = $('plotChips'); c.innerHTML = '';
-  for(const def of PLOTS){
+  for(const def of PLOTS.filter(p=>!p.raw)){
     const b = document.createElement('button'); b.className='chip'; b.textContent=def.title;
     b.setAttribute('aria-pressed', state.plots.has(def.id));
     b.onclick = () => { state.plots.has(def.id) ? state.plots.delete(def.id) : state.plots.add(def.id); saveSettings(); renderChips(); renderPlots(layers()); };
