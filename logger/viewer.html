@@ -159,6 +159,9 @@ details.set summary{ cursor:pointer; font-weight:600; padding:4px 0; }
 .switch[aria-checked="true"] .knob::after{ left:16px; }
 .switch:disabled{ opacity:.5; cursor:default; }
 .declauto{ margin:-2px 0 8px; }
+.fcpick{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:4px 0 8px; padding:8px 10px; border:1px solid var(--rule); border-radius:6px; background:var(--paper); }
+.fcpick label{ font-weight:600; font-size:13.5px; }
+.fcpick select{ flex:1 1 360px; max-width:640px; padding:4px 6px; border:1px solid var(--rule); border-radius:4px; background:var(--panel); color:var(--ink); font-size:13.5px; }
 .ds .gps{ grid-column:2; font-size:12.5px; color:var(--dim); font-variant-numeric:tabular-nums; }
 .ds .gps a{ color:var(--accent); }
 .ds .botcut{ grid-column:2; display:flex; align-items:center; gap:6px; margin-top:5px; }
@@ -539,6 +542,11 @@ details.dbcals .dblist{ margin-top:6px; max-height:40vh; }
             <select id="fcSrc" aria-label="Recording to fit" style="max-width:260px;padding:3px 6px;border:1px solid var(--rule);border-radius:4px;background:var(--paper)"></select>
             <button class="btn small" id="fcFit">Fit from this recording</button>
             <button class="btn small" id="fcPool">Pool ticked</button></span></div>
+        <div class="fcpick">
+          <label for="fcPick">Field calibration used</label>
+          <select id="fcPick" aria-describedby="fcPickMsg"></select>
+          <span class="sub" id="fcPickMsg" role="status" aria-live="polite"></span>
+        </div>
         <p class="note">A tumble recorded on site gives the magnetometer’s hard and soft iron as they were that day. Only the iron is replaced: the accelerometer corrections, chip tilt and the rotation between the chips still come from the lab file. Calibration sessions are fitted as soon as they load. Each recording then uses the field calibration nearest to it in time, or the one you choose under its name.</p>
         <p class="sub" id="fcEmpty">No field calibration yet. Choose a tumble recording above and fit it.</p>
         <div class="tablewrap"><table class="sum" id="fcTable" hidden></table></div>
@@ -2284,8 +2292,80 @@ function mergedConfig(fc){
   base.mag_iron_source = 'field tumble '+fc.name+(fc.started?', '+fc.started:'');
   return {text: JSON.stringify(base, null, 2), lab};
 }
+/* ---- choose the field calibration: any one available, from the database or already here ---- */
+const fcMeas = () => state.datasets.filter(d => d.hasMag && d.type !== 'calibration');
+const fcSerials = () => [...new Set(fcMeas().map(d => d.serial).filter(Boolean))];
+// the field calibration already here for a database item, if it was loaded
+function fcOfItem(it){
+  // also a copy remembered from an earlier visit: a fit by its store path, a raw tumble by the recording it made
+  const tumbleFile = String(it.title||'').replace(/[\\/]/g,'-')+' (tumble).csv|';
+  const kept = state.fieldCals.find(f => f.srcKey === 'db:'+(it.path || it.key) || (it.hasTumble && it.content == null && String(f.srcKey||'').startsWith(tumbleFile)));
+  const v = dbLoaded.get(it.key); if(!v) return kept || null;
+  const byKey = state.fieldCals.find(f => f.srcKey === v); if(byKey) return byKey;
+  const ds = state.datasets.find(d => d.key === v);
+  return (ds ? state.fieldCals.find(f => f.srcIds.includes(ds.id)) : null) || kept || null;
+}
+function fcLabel(serial, when, quality, spread, extra){
+  return [serial || 'probe ?', when, quality ? quality+(isFinite(spread) ? ' '+(+spread).toFixed(2)+'%' : '') : '', extra].filter(Boolean).join(' · ');
+}
+function renderFcPick(){
+  const sel = $('fcPick'); if(!sel) return;
+  const sers = fcSerials(), opts = [], seen = new Set();
+  let items = []; try{ items = dbItems.filter(i => i.src === 'fieldcal'); }catch(e){}
+  for(const it of items){
+    const f = fcOfItem(it); if(f) seen.add(f.id);
+    const q = it.residual != null && it.coverage != null ? (+it.residual < 0.01 && +it.coverage >= 0.8 ? 'Good' : +it.residual < 0.02 && +it.coverage >= 0.5 ? 'Usable' : 'Poor') : '';
+    const kind = it.content != null ? '' : it.hasTumble ? 'raw tumble, fitted when chosen' : '';
+    opts.push({v: f ? 'fc:'+f.id : 'db:'+it.key, serial: it.serial || '', t: Date.parse(it.when) || 0,
+      text: fcLabel(it.serial, it.stamp || fmtWhen(it.when), f && usableFC(f) ? f.fit.quality : q, f && usableFC(f) ? f.fit.spread : (it.residual != null ? it.residual*100 : NaN), kind + (itemGps(it) ? '' : '')),
+      bad: f ? !usableFC(f) : false});
+  }
+  for(const f of state.fieldCals) if(!seen.has(f.id)){
+    const src = state.datasets.find(d => f.srcIds.includes(d.id));
+    opts.push({v: 'fc:'+f.id, serial: f.serial || (src && src.serial) || '', t: isFinite(f.t) ? f.t : 0,
+      text: fcLabel(f.serial || (src && src.serial), f.name, usableFC(f) ? f.fit.quality : 'not usable', usableFC(f) ? f.fit.spread : NaN, f.pooled ? 'pooled' : ''), bad: !usableFC(f)});
+  }
+  opts.sort((a, b) => b.t - a.t);
+  const mine = opts.filter(o => sers.includes(o.serial)), other = opts.filter(o => !sers.includes(o.serial));
+  const o = x => `<option value="${esc(x.v)}" ${x.bad ? 'disabled' : ''}>${esc(x.text)}</option>`;
+  // what the recordings use now: one chosen for all of this probe's recordings, else automatic
+  const ms = fcMeas(), ids = [...new Set(ms.map(d => d.magSrc))];
+  const cur = ids.length === 1 && typeof ids[0] === 'number' ? 'fc:'+ids[0] : ids.length === 1 && ids[0] === 'lab' ? 'lab' : 'auto';
+  sel.innerHTML = `<option value="auto">Automatic: each recording uses its probe’s nearest in time</option><option value="lab">None: the lab file’s iron only</option>`+
+    (mine.length ? `<optgroup label="${esc(sers.join(', ') || 'These recordings')}">${mine.map(o).join('')}</optgroup>` : '')+
+    (other.length ? `<optgroup label="${mine.length ? 'Other probes' : 'Available'}">${other.map(o).join('')}</optgroup>` : '');
+  if(ids.length > 1) sel.insertAdjacentHTML('afterbegin', '<option value="mixed">Different for each recording (set under each name)</option>');
+  sel.value = ids.length > 1 ? 'mixed' : cur;
+  if(sel.value !== (ids.length > 1 ? 'mixed' : cur)) sel.value = 'auto';
+  sel.disabled = !ms.length;
+}
+async function chooseFc(v){
+  const ms = fcMeas(), say = (t, err) => { $('fcPickMsg').textContent = t; $('fcPickMsg').style.color = err ? 'var(--warn)' : ''; };
+  if(v === 'mixed') return;
+  if(v === 'auto' || v === 'lab'){ ms.forEach(d => d.magSrc = v === 'auto' ? null : 'lab'); say(v === 'auto' ? 'Each recording uses its own probe’s field calibration nearest in time.' : 'Field iron off: the lab file’s iron only.'); refreshAll(); return; }
+  let f = null;
+  if(v.startsWith('fc:')) f = state.fieldCals.find(x => x.id === +v.slice(3));
+  else {
+    const it = dbItems.find(i => i.key === v.slice(3)); if(!it){ say('That calibration is no longer in the list.', true); return; }
+    say('Loading '+it.title+'…');
+    await dbOpenCal(it);
+    f = fcOfItem(it);
+    if(f && !f.serial) f.serial = it.serial || '';
+  }
+  if(!f || !usableFC(f)){ say(f ? 'That one cannot be used: '+f.fit.error+'.' : 'Could not load that calibration.', true); refreshAll(); return; }
+  const src = state.datasets.find(d => f.srcIds.includes(d.id)), ser = f.serial || (src && src.serial) || '';
+  let targets = ms.filter(d => !f.srcIds.includes(d.id) && (!ser || !d.serial || d.serial === ser)), warn = '';
+  if(!targets.length && ms.length){ targets = ms.filter(d => !f.srcIds.includes(d.id)); warn = ' It is from '+ser+', not the probe of these recordings: check that is what you want.'; }
+  targets.forEach(d => d.magSrc = f.id);
+  const skip = ms.length - targets.length;
+  say('Using '+f.name+' for '+targets.length+' recording'+(targets.length === 1 ? '' : 's')+'.'+(skip && !warn ? ' '+skip+' from another probe kept their own.' : '')+warn, !!warn);
+  if(state.mode === 'raw') setMode('cal');
+  refreshAll();
+}
+$('fcPick').onchange = e => chooseFc(e.target.value);
 function renderFieldPanel(){
   const panel = $('fcPanel'); if(!panel) return;
+  renderFcPick();
   const cands = state.datasets.filter(d=>d.hasMag);
   const sel = $('fcSrc'), prev = sel.value;
   sel.innerHTML = cands.map(d=>`<option value="${d.id}">${esc(d.name)}${d.type?' ('+esc(d.type)+')':''}</option>`).join('');
@@ -2948,6 +3028,24 @@ function boreList(){
   for(const b of m.values()) b.runs.sort((x, y) => (Date.parse(x.when)||0) - (Date.parse(y.when)||0) || String(x.title).localeCompare(String(y.title), undefined, {numeric:true}));
   return [...m.values()];
 }
+/* Every dataset of the same bore (by name, from the Bores table and the probe inboxes) opens with the one
+   chosen; the others come in unticked, to tick and compare. The tables themselves stay as they are. */
+const boreNameOf = it => String((it.src==='run' ? it.bore : boreOfNote(it.title).bore) || '').trim().toUpperCase();
+function sameBore(name, skip){
+  return name ? dbItems.filter(i => (i.src==='run' || i.src==='inbox') && !isGarbage(i) && !skip.has(i.key) && boreNameOf(i) === name)
+                       .sort((x, y) => (Date.parse(x.when)||0) - (Date.parse(y.when)||0)) : [];
+}
+async function addSiblings(name, skip){
+  const sib = sameBore(name, skip), bad = [];
+  for(let i = 0; i < sib.length; i++){
+    dbSay('Also loading '+(i+1)+' of '+sib.length+' more of bore '+name+'…');
+    await dbOpen(sib[i]);
+    const k = dbLoaded.get(sib[i].key), d = state.datasets.find(x => x.key === k);
+    if(d){ d.visible = false; d.sibling = true; } else bad.push(sib[i].title);
+  }
+  view.extra = sib.length - bad.length; view.boreName = name;
+  return bad;
+}
 async function pickBore(b, tr){
   if(!b || picking) return;
   const loaded = b.runs.every(r => { const k = dbLoaded.get(r.key); return k && state.datasets.some(d=>d.key===k); });
@@ -2962,6 +3060,7 @@ async function pickBore(b, tr){
       await dbOpen(r);
       const k = dbLoaded.get(r.key); if(!(k && state.datasets.some(d=>d.key===k))) failed.push(r.title);
     }
+    failed.push(...await addSiblings(String(b.title||'').trim().toUpperCase(), new Set(b.runs.map(r=>r.key))));
   } finally { picking = false; if(tr) tr.classList.remove('busy'); }
   if(state.datasets.length){
     dbSay(''); showViewer(true);
@@ -2986,11 +3085,14 @@ function viewTitle(){
   const b = view.kind==='bore' && boreList().find(x=>x.key===view.key);
   if(b && d){
     $('vTitle').textContent = 'Bore '+(b.title||'');
-    $('vSub').textContent = [b.client, b.project&&(b.project+(b.code?' ('+b.code+')':'')), ds.length+(ds.length===1?' run':' runs')].filter(Boolean).join(' · ');
+    const own = ds.filter(x=>!x.sibling).length;
+    $('vSub').textContent = [b.client, b.project&&(b.project+(b.code?' ('+b.code+')':'')), own+(own===1?' run':' runs'), view.extra ? view.extra+' more from the probe inboxes, unticked' : ''].filter(Boolean).join(' · ');
     document.title = $('vTitle').textContent+' · Borehole survey viewer'; return;
   }
-  $('vTitle').textContent = d ? d.name.replace(/\.(csv|txt|bin)$/i,'') + (ds.length>1 ? ' + '+(ds.length-1)+' more' : '') : 'No recording';
-  $('vSub').textContent = d ? [d.started, d.meta && d.meta.source, d.n && d.n.toLocaleString()+' samples'].filter(Boolean).join(' · ') : '';
+  const main = view.kind==='file' && view.extra ? (ds.find(x=>!x.sibling) || d) : d, others = ds.filter(x=>x!==main);
+  $('vTitle').textContent = main ? main.name.replace(/\.(csv|txt|bin)$/i,'') + (others.length && !view.extra ? ' + '+others.length+' more' : '') : 'No recording';
+  $('vSub').textContent = main ? [main.started, main.meta && main.meta.source, main.n && main.n.toLocaleString()+' samples',
+    view.extra ? view.extra+' more of bore '+view.boreName+' below, unticked' : ''].filter(Boolean).join(' · ') : '';
   document.title = (d ? $('vTitle').textContent+' · ' : '')+'Borehole survey viewer';
 }
 function showViewer(push){
@@ -3014,6 +3116,10 @@ async function pickDataset(it, btn){
   try{
     clearRecordings(); view = {kind:'file', key:it.key};
     await dbOpen(it);
+    if(state.datasets.length && (it.src==='run' || it.src==='inbox')){
+      const bad = await addSiblings(boreNameOf(it), new Set([it.key]));
+      if(bad.length) status('Could not load '+bad.join(', ')+'.', true);
+    }
   } finally { picking = false; if(btn) btn.classList.remove('busy'); }
   if(state.datasets.length){ dbSay(''); showViewer(true); }
 }
