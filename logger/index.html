@@ -3059,7 +3059,7 @@ function depthGpsCells(s, c, g){
   else { c.textContent = '—'; c.className = 'nogps'; c.title = m ? (m.depthChecked ? 'Too short to tell, or no pressure readings' : 'Working it out…') : 'Read the run to see its depth (Data Management)'; if(m) maxDepthSoon(m); }
   g.textContent = s.gps ? 'yes' : 'no';
   g.title = s.gps ? s.lat.toFixed(6)+', '+s.lon.toFixed(6)+'  ±'+s.acc+' m' : 'No GPS position for this run';
-  if(!s.gps) g.className = 'nogps';
+  if(!s.gps) g.className = 'gps nogps';
 }
 // a run kept on this device before Max depth existed: work it out once from its stored bytes
 const maxDepthBusy = new Set();
