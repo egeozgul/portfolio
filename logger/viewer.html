@@ -158,6 +158,9 @@ details.set summary{ cursor:pointer; font-weight:600; padding:4px 0; }
 .switch[aria-checked="true"] .knob{ background:var(--accent); }
 .switch[aria-checked="true"] .knob::after{ left:16px; }
 .switch:disabled{ opacity:.5; cursor:default; }
+.declauto{ margin:-2px 0 8px; }
+.ds .gps{ grid-column:2; font-size:12.5px; color:var(--dim); font-variant-numeric:tabular-nums; }
+.ds .gps a{ color:var(--accent); }
 .ds .botcut{ grid-column:2; display:flex; align-items:center; gap:6px; margin-top:5px; }
 .ds .botcut input{ width:72px; padding:2px 5px; border:1px solid var(--rule); border-radius:4px; background:var(--paper); font-size:13px; }
 
@@ -372,7 +375,8 @@ details.dbcals .dblist{ margin-top:6px; max-height:40vh; }
       <span class="hint">The axis that reads +1 g when the tube hangs. On your boards x points down, so −x.</span></label>
     <label class="field">Declination (°, east +)
       <input id="sDecl" type="number" step="0.1" value="0">
-      <span class="hint">Used when North is set to True. West is negative: around Hole A it is roughly −14 (14° west). Check NOAA’s magnetic field calculator for your site and survey date.</span></label>
+      <span class="hint" id="declHint">Used when North is set to True. West is negative.</span></label>
+    <div class="declauto" id="declAuto" hidden><button class="btn small" id="declUseAuto" type="button">Use automatic</button></div>
     <label class="field">Angle smoothing (s)
       <input id="sAngSm" type="number" step="0.1" min="0" value="0">
       <span class="hint">Averages the corrected vectors before the angles are computed. 0 = off.</span></label>
@@ -1194,7 +1198,7 @@ const state = {
   cals: [],              // {id, name, cal, warn, found}
   fieldCals: [],         // {id, name, srcIds, fit, t}: magnetometer iron from tumbles in the field
   mode: 'cal', xKey: 't', view3d: 'traj', showCont: true, showSta: true,
-  north: 'mag',                                 // 'mag' or 'true': what azimuths and the North axis are measured from
+  north: 'true',                                 // 'mag' or 'true': what azimuths and the North axis are measured from
   passes: {down:true, up:true, merged:true},   // which continuous paths to draw
   plots: new Set(['inc','azi','plan','section','depth','g','b','dip']),
 };
@@ -1249,7 +1253,7 @@ function settings(){
 function saveSettings(){
   try{
     const o={}; for(const k in SET_IDS) o[k]=$(SET_IDS[k]).value;
-    localStorage.setItem('bsv-settings-2', JSON.stringify({o, mode:state.mode, xKey:state.xKey, plots:[...state.plots], view3d:state.view3d, showCont:state.showCont, showSta:state.showSta, passes:state.passes, north:state.north}));
+    localStorage.setItem('bsv-settings-2', JSON.stringify({o, mode:state.mode, xKey:state.xKey, plots:[...state.plots], view3d:state.view3d, showCont:state.showCont, showSta:state.showSta, passes:state.passes, north2:state.north}));
   }catch(e){}
 }
 function loadSettings(){
@@ -1261,7 +1265,7 @@ function loadSettings(){
     if(typeof s.showCont==='boolean') state.showCont = s.showCont;
     if(typeof s.showSta==='boolean') state.showSta = s.showSta;
     if(s.passes && typeof s.passes==='object') for(const k of ['down','up','merged']) if(typeof s.passes[k]==='boolean') state.passes[k] = s.passes[k];
-    if(s.north==='mag' || s.north==='true') state.north = s.north;
+    if(s.north2==='mag' || s.north2==='true') state.north = s.north2;
   }catch(e){}
 }
 function saveCals(){
@@ -1332,6 +1336,7 @@ function addDataset(text, fileName){
     started: m.started_local || m.started_iso || ''};
   state.datasets.push(d);
   fitDevCal(d);
+  setGps(d, null);
   return true;
 }
 
@@ -1926,6 +1931,8 @@ function renderDatasetList(){
       ${d.type?`<span class="tag ${d.type==='calibration'?'cal':''}">${esc(d.type)}</span>`:''}</div>
       <div class="mt">${d.n.toLocaleString()} samples, ${dur>=120?(dur/60).toFixed(1)+' min':dur.toFixed(0)+' s'} at ${hz} Hz${d.started?'<br>'+esc(d.started):''}${d.meta.complete==='false'?'<br><span style="color:var(--warn)">incomplete transfer</span>':''}</div>`;
     li.querySelector('input').onchange = e => { d.visible = e.target.checked; renderMain(); };
+    { const g = document.createElement('div'); g.className = 'gps';
+      g.innerHTML = gpsLine(d); li.appendChild(g); }
     const src = garbageOn ? itemOfDataset(d) : null;
     if(src && (src.src==='run' || src.src==='inbox')){
       const g = document.createElement('div'); g.className = 'gmark';
@@ -2329,7 +2336,7 @@ function renderFieldPanel(){
   };
 }
 
-function refreshAll(){ renderDatasetList(); renderCalList(); renderFieldPanel(); renderMain(); }
+function refreshAll(){ autoDecl(); renderDatasetList(); renderCalList(); renderFieldPanel(); renderMain(); }
 
 /* ---------- raw probe files (.bin) -> the logger app's session CSV ----------
    32-byte little-endian records <IhhhhhhihhhhhH>: t ms, accel, gyro, pressure, water temp, mag,
@@ -2432,7 +2439,8 @@ async function dbLoadList(){
     for(const c of (sc.field||[]))
       items.push({key:'fcal:'+c.id, src:'fieldcal', id:c.id, title:c.filename.replace(/\.(json|bin)$/i,''), probe:c.device_serial, when:c.calibrated_at,
         stamp:fmtWhen(c.calibrated_at), size:c.size_bytes || c.tumble_bytes, filename:c.filename, content:c.content, table:true,
-        hasTumble:!!c.has_tumble, records:c.tumble_records, code:c.job_code||'', project:c.project||''});
+        hasTumble:!!c.has_tumble, records:c.tumble_records, code:c.job_code||'', project:c.project||'',
+        lat:c.lat, lon:c.lon, acc:c.gps_accuracy_m});
   }catch(e){ problems.push('calibrations: '+e.message); }
   try{
     const list = pre => dbJson('/storage/v1/object/list/probe-inbox', {method:'POST', headers:{'Content-Type':'application/json'},
@@ -2719,6 +2727,7 @@ async function dbOpen(it){
     if(added){
       dbLoaded.set(it.key, added.key);
       if(it.serial) added.serial = it.serial;
+      setGps(added, it);
       calBad = await loadDevCals(added);
       refreshAll();
       if(calBad.length) status('Could not read the device calibration '+calBad.join(', ')+'.', true);
@@ -2969,6 +2978,103 @@ $('segSurvey').onclick = e => { const b=e.target.closest('button'); if(!b) retur
   if(!state.showCont && !state.showSta){ if(b.dataset.v==='cont') state.showSta = true; else state.showCont = true; }   // always show one
   syncSurvey(); saveSettings(); renderMain(); };
 /* ---------- north ---------- */
+const WMM2025 = {epoch: 2025.0, c: [-29351.8,0,12,0,-1410.8,4545.4,9.7,-21.5,-2556.6,0,-11.6,0,2951.1,-3133.6,-5.2,-27.7,1649.3,-815.1,-8,-12.1,1361,0,-1.3,0,-2404.1,-56.6,-4.2,4,1243.8,237.5,0.4,-0.3,453.6,-549.5,-15.6,-4.1,895,0,-1.6,0,799.5,278.6,-2.4,-1.1,55.7,-133.9,-6,4.1,-281.1,212,5.6,1.6,12.1,-375.6,-7,-4.4,-233.2,0,0.6,0,368.9,45.4,1.4,-0.5,187.2,220.2,0,2.2,-138.7,-122.9,0.6,0.4,-142,43,2.2,1.7,20.9,106.1,0.9,1.9,64.4,0,-0.2,0,63.8,-18.4,-0.4,0.3,76.9,16.8,0.9,-1.6,-115.7,48.8,1.2,-0.4,-40.9,-59.8,-0.9,0.9,14.9,10.9,0.3,0.7,-60.7,72.7,0.9,0.9,79.5,0,-0,0,-77,-48.9,-0.1,0.6,-8.8,-14.4,-0.1,0.5,59.3,-1,0.5,-0.8,15.8,23.4,-0.1,0,2.5,-7.4,-0.8,-1,-11.1,-25.1,-0.8,0.6,14.2,-2.3,0.8,-0.2,23.2,0,-0.1,0,10.8,7.1,0.2,-0.2,-17.5,-12.6,0,0.5,2,11.4,0.5,-0.4,-21.7,-9.7,-0.1,0.4,16.9,12.7,0.3,-0.5,15,0.7,0.2,-0.6,-16.8,-5.2,-0,0.3,0.9,3.9,0.2,0.2,4.6,0,-0,0,7.8,-24.8,-0.1,-0.3,3,12.2,0.1,0.3,-0.2,8.3,0.3,-0.3,-2.5,-3.3,-0.3,0.3,-13.1,-5.2,0,0.2,2.4,7.2,0.3,-0.1,8.6,-0.6,-0.1,-0.2,-8.7,0.8,0.1,0.4,-12.9,10,-0.1,0.1,-1.3,0,0.1,0,-6.4,3.3,0,0,0.2,0,0.1,-0,2,2.4,0.1,-0.2,-1,5.3,-0,0.1,-0.6,-9.1,-0.3,-0.1,-0.9,0.4,0,0.1,1.5,-4.2,-0.1,0,0.9,-3.8,-0.1,-0.1,-2.7,0.9,-0,0.2,-3.9,-9.1,-0,-0,2.9,0,0,0,-1.5,0,-0,-0,-2.5,2.9,0,0.1,2.4,-0.6,0,-0,-0.6,0.2,0,0.1,-0.1,0.5,-0.1,-0,-0.6,-0.3,0,-0,-0.1,-1.2,-0,0.1,1.1,-1.7,-0.1,-0,-1,-2.9,-0.1,0,-0.2,-1.8,-0.1,0,2.6,-2.3,-0.1,0,-2,0,0,0,-0.2,-1.3,0,-0,0.3,0.7,-0,0,1.2,1,-0,-0.1,-1.3,-1.4,-0,0.1,0.6,-0,-0,-0,0.6,0.6,0.1,-0,0.5,-0.1,-0,-0,-0.1,0.8,0,0,-0.4,0.1,0,-0,-0.2,-1,-0.1,-0,-1.3,0.1,-0,0,-0.7,0.2,-0.1,-0.1]};
+function wmmField(latDeg, lonDeg, altKm, year){
+  const D2R = Math.PI/180, A = 6378.137, F = 1/298.257223563, E2 = F*(2-F), RE = 6371.2, N = 12;
+  const phi = latDeg*D2R, lam = lonDeg*D2R, sp = Math.sin(phi), cp = Math.cos(phi);
+  const Rn = A/Math.sqrt(1 - E2*sp*sp), p = (Rn + altKm)*cp, z = (Rn*(1 - E2) + altKm)*sp;
+  const r = Math.hypot(p, z), phc = Math.asin(z/r), mu = Math.sin(phc), cc = Math.cos(phc);
+  const dt = year - WMM2025.epoch;
+  // associated Legendre functions (no Condon-Shortley phase), then Schmidt semi-normalised
+  const P = [], fact = k => { let f = 1; for(let i = 2; i <= k; i++) f *= i; return f; };
+  for(let m = 0; m <= N; m++){
+    P[m] = [];
+    let pmm = 1; for(let i = 1; i <= m; i++) pmm *= (2*i - 1)*cc;
+    P[m][m] = pmm;
+    if(m + 1 <= N) P[m][m+1] = mu*(2*m + 1)*pmm;
+    for(let n = m + 2; n <= N; n++) P[m][n] = ((2*n - 1)*mu*P[m][n-1] - (n + m - 1)*P[m][n-2])/(n - m);
+  }
+  let X = 0, Y = 0, Z = 0, k = 0;
+  for(let n = 1; n <= N; n++){
+    const ar = Math.pow(RE/r, n + 2);
+    for(let m = 0; m <= n; m++, k++){
+      const g = WMM2025.c[4*k] + dt*WMM2025.c[4*k+2], h = WMM2025.c[4*k+1] + dt*WMM2025.c[4*k+3];
+      const S = m === 0 ? 1 : Math.sqrt(2*fact(n - m)/fact(n + m));
+      const Pn = S*P[m][n], Pn1 = (n - 1 >= m) ? P[m][n-1] : 0;
+      const dP = -S*(n*mu*P[m][n] - (n + m)*Pn1)/cc;          // d/d(geocentric latitude)
+      const cm = Math.cos(m*lam), sm = Math.sin(m*lam);
+      X += -ar*(g*cm + h*sm)*dP;
+      Y += ar*m*(g*sm - h*cm)*Pn/cc;
+      Z += -(n + 1)*ar*(g*cm + h*sm)*Pn;
+    }
+  }
+  const psi = phc - phi;                                        // geocentric -> geodetic frame
+  const Xg = X*Math.cos(psi) - Z*Math.sin(psi), Zg = X*Math.sin(psi) + Z*Math.cos(psi);
+  const H = Math.hypot(Xg, Y);
+  return {X: Xg, Y, Z: Zg, H, F: Math.hypot(H, Zg), D: Math.atan2(Y, Xg)/D2R, I: Math.atan2(Zg, H)/D2R};
+}
+/* Where a recording was made: its own GPS (written by the logger app into the run's upload note,
+   or carried in a CSV header), else the GPS of a field calibration of the same probe within a week. */
+const GPS_RE = /GPS\s+(-?\d{1,2}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)(?:\s*±\s*(\d+(?:\.\d+)?)\s*m)?/;
+const okLL = (la, lo) => isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && !(la === 0 && lo === 0);
+function setGps(d, it){
+  const m = d.meta || {}, la = parseFloat(m.latitude), lo = parseFloat(m.longitude);
+  if(okLL(la, lo)){ d.gps = {lat:la, lon:lo, acc:parseFloat(m.gps_accuracy_m), own:true, how:'recorded with this run'}; return; }
+  const g = GPS_RE.exec((it && it.notes) || '');
+  if(g && okLL(+g[1], +g[2])){
+    d.gps = {lat:+g[1], lon:+g[2], acc:g[3] ? +g[3] : NaN, own:true, how:'recorded with this run'};
+    Object.assign(d.meta, {latitude:String(d.gps.lat), longitude:String(d.gps.lon), gps_accuracy_m: g[3] || ''});
+    return;
+  }
+  // a field calibration of the same probe, the nearest in time within 7 days
+  const t = startedMs(d); let best = null, bd = 7*864e5;
+  try{
+    for(const f of dbItems) if(f.src==='fieldcal' && d.serial && f.serial===d.serial && okLL(+f.lat, +f.lon)){
+      const dt = Math.abs(Date.parse(f.when) - t); if(isFinite(dt) && dt <= bd){ bd = dt; best = f; } }
+  }catch(e){}
+  if(best) d.gps = {lat:+best.lat, lon:+best.lon, acc:+best.acc, own:false, how:'from the field calibration of '+(best.stamp||fmtWhen(best.when))+' (same probe, not this run)'};
+}
+const fmtLL = g => `${Math.abs(g.lat).toFixed(5)}° ${g.lat<0?'S':'N'}, ${Math.abs(g.lon).toFixed(5)}° ${g.lon<0?'W':'E'}`;
+function gpsLine(d){
+  if(!d.gps){ const m = d.meta||{}, la = parseFloat(m.latitude), lo = parseFloat(m.longitude);
+    if(okLL(la, lo)) d.gps = {lat:la, lon:lo, acc:parseFloat(m.gps_accuracy_m), own:true, how:'recorded with this run'}; }
+  const g = d.gps;
+  if(!g) return 'GPS: not recorded';
+  const map = `https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=17/${g.lat}/${g.lon}`;
+  return `GPS ${fmtLL(g)}${isFinite(g.acc) && g.acc>0 ? ' ±'+Math.round(g.acc)+' m' : ''} <a href="${map}" target="_blank" rel="noopener noreferrer">map</a>`+
+         (g.own ? '' : `<br><span title="${esc(g.how)}">approximate: ${esc(g.how)}</span>`);
+}
+/* The declination for true north, worked out with the World Magnetic Model from the first shown
+   recording that has a GPS fix and its date. Prefilled; a value typed in is used instead, until
+   the place or date changes or Use automatic is pressed. */
+function declAuto(){
+  const list = state.datasets.filter(d => d.gps), pick = list.find(d => d.visible && d.type!=='calibration') || list.find(d => d.visible) || list[0];
+  if(!pick) return null;
+  const t = isFinite(startedMs(pick)) ? startedMs(pick) : Date.now(), dt = new Date(t);
+  const yr = dt.getUTCFullYear() + (t - Date.UTC(dt.getUTCFullYear(),0,1)) / (Date.UTC(dt.getUTCFullYear()+1,0,1) - Date.UTC(dt.getUTCFullYear(),0,1));
+  const D = Math.round(wmmField(pick.gps.lat, pick.gps.lon, 0, yr).D*10)/10;
+  const all = list.filter(d => d.visible).map(d => { const tt = isFinite(startedMs(d)) ? startedMs(d) : t, y = new Date(tt).getUTCFullYear();
+    return Math.round(wmmField(d.gps.lat, d.gps.lon, 0, y + (tt - Date.UTC(y,0,1))/(Date.UTC(y+1,0,1)-Date.UTC(y,0,1))).D*10)/10; });
+  return {D, d:pick, when:dt, spread: all.length ? Math.max(...all) - Math.min(...all) : 0,
+          outside: yr < 2025 || yr >= 2030, key: pick.gps.lat.toFixed(3)+','+pick.gps.lon.toFixed(3)+','+dt.toISOString().slice(0,10)};
+}
+function autoDecl(){
+  const a = declAuto();
+  if(state.declManual && (!a || state.declManual.key !== a.key)) state.declManual = null;   // another place or day: automatic again
+  if(a && !state.declManual) $('sDecl').value = a.D;
+  renderDeclHint(a);
+}
+function renderDeclHint(a){
+  const h = $('declHint'); if(!h) return;
+  const src = a ? `${fmtLL(a.d.gps)} on ${a.when.toLocaleDateString([], {year:'numeric', month:'short', day:'numeric'})} (${a.d.gps.own ? 'GPS of '+esc(a.d.name) : esc(a.d.gps.how)})` : '';
+  const warn = a ? (a.spread > 0.2 ? ` The shown recordings differ by ${a.spread.toFixed(1)}°; this is the first one’s.` : '') +
+                   (a.outside ? ' The date is outside the model’s 2025–2029 span, so it is less exact.' : '') : '';
+  if(a && !state.declManual) h.innerHTML = `Automatic: ${a.D>0?'+':''}${a.D}° (${Math.abs(a.D)}° ${a.D<0?'west':'east'}), World Magnetic Model 2025 at ${src}. Type a value to use your own.`+warn;
+  else if(a) h.innerHTML = `Your value. Automatic would be ${a.D>0?'+':''}${a.D}° at ${src}.`+warn;
+  else h.innerHTML = 'No GPS with these recordings, so it cannot be worked out: enter it yourself (NOAA’s magnetic field calculator gives it for a place and date). West is negative.';
+  $('declAuto').hidden = !(a && state.declManual);
+}
+
 function declInput(){ const v = parseFloat($('sDecl').value); return isFinite(v) ? v : 0; }
 function northWord(){ return state.north==='true' ? 'true' : 'magnetic'; }
 /* Plan view: an arrow for each north. The axis points to the chosen one; the
@@ -2986,8 +3092,8 @@ function northArrows(){
 }
 function northNote(){
   const d = declInput();
-  if(state.north==='true') return d ? ` Azimuths and positions are from true north, using a declination of ${d>0?'+':''}${d}° (${Math.abs(d)}° ${d<0?'west':'east'}).`
-                                    : ' True north is chosen, but the declination is 0, so it is the same as magnetic north. Enter your declination under Settings, Orientation.';
+  if(state.north==='true') return d ? ` Azimuths and positions are from true north, using a declination of ${d>0?'+':''}${d}° (${Math.abs(d)}° ${d<0?'west':'east'})${state.declManual ? ', your value' : declAuto() ? ', worked out from the GPS' : ''}.`
+                                    : (declAuto() ? '' : ' True north is chosen, but there is no GPS with these recordings to work out the declination, so it is 0 (the same as magnetic north). Enter it under Settings, Orientation.');
   return '';
 }
 $('segNorth').onclick = e => { const b=e.target.closest('button'); if(!b) return;
@@ -3003,7 +3109,9 @@ $('dsMeas').onclick = () => { state.datasets.forEach(d=>d.visible = d.type!=='ca
 $('dsClear').onclick = () => { state.datasets=[]; cache.clear(); status(''); refreshAll(); };
 let setTimer = null;
 for(const k in SET_IDS) $(SET_IDS[k]).addEventListener('input', () => {
+  if(k === 'decl'){ const a = declAuto(); state.declManual = {key: a ? a.key : '', v: $('sDecl').value}; renderDeclHint(a); }
   clearTimeout(setTimer); setTimer = setTimeout(() => { saveSettings(); renderMain(); }, 250); });
+$('declUseAuto').onclick = () => { state.declManual = null; autoDecl(); saveSettings(); renderMain(); };
 // drag and drop anywhere
 let dragDepth = 0;
 document.addEventListener('dragenter', e => { if(e.dataTransfer && [...e.dataTransfer.types].includes('Files')){ dragDepth++; document.body.classList.add('drag'); } });
