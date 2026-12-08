@@ -255,6 +255,8 @@ a.dbitem{ color:inherit; text-decoration:none; }
 .libtable .c-proj{ max-width:280px; overflow:hidden; text-overflow:ellipsis; }
 .libtable td.c-when, .libtable td.c-size, .libtable td.c-probe{ color:var(--dim); }
 .libtable td.c-gps{ white-space:nowrap; }
+.libtable td.c-fu,.libtable td.c-spr,.libtable td.c-cov,.libtable td.c-pts{ white-space:nowrap; font-variant-numeric:tabular-nums; }
+.libtable td.c-stored{ font-size:12.5px; color:var(--dim); }
 .libtable .gyes{ color:#2E8B57; font-weight:600; }
 .libtable .gno{ color:var(--dim); }
 .libtable td.c-serial{ white-space:nowrap; font-variant-numeric:tabular-nums; }
@@ -293,8 +295,9 @@ details.gbox > summary + .libwrap{ margin-top:10px; }
   border-radius:50%; animation:spin .8s linear infinite; }
 .libtable tr.dbitem.busy{ cursor:progress; }
 @keyframes spin{ to{ transform:rotate(360deg); } }
+@media (max-width: 1400px){ .libtable .c-size{ display:none; } }
 @media (max-width: 1100px){ .libtable .c-size, .libtable .c-st{ display:none; } }
-@media (max-width: 760px){ .libtable .c-proj, .libtable .c-probe, .libtable .c-when, .libtable .c-samples{ display:none; } }
+@media (max-width: 760px){ .libtable .c-proj, .libtable .c-probe, .libtable .c-when, .libtable .c-samples, .libtable .c-fu, .libtable .c-pts, .libtable .c-stored, .libtable .c-cov{ display:none; } }
 @media (max-width: 480px){ .libtable .c-err{ display:none; } .libtable td, .libtable thead th button{ padding-left:9px; padding-right:9px; } }
 .libtable .dbnone{ padding:12px; font-size:14px; white-space:normal; }
 .libfoot{ margin:28px 0 0; padding-top:16px; border-top:1px solid var(--rule); color:var(--dim); font-size:14px; }
@@ -2443,7 +2446,7 @@ async function dbLoadList(){
       items.push({key:'fcal:'+c.id, src:'fieldcal', id:c.id, title:c.filename.replace(/\.(json|bin)$/i,''), probe:c.device_serial, when:c.calibrated_at,
         stamp:fmtWhen(c.calibrated_at), size:c.size_bytes || c.tumble_bytes, filename:c.filename, content:c.content, table:true,
         hasTumble:!!c.has_tumble, records:c.tumble_records, code:c.job_code||'', project:c.project||'',
-        lat:c.lat, lon:c.lon, acc:c.gps_accuracy_m});
+        lat:c.lat, lon:c.lon, acc:c.gps_accuracy_m, fieldUT:c.field_ut, residual:c.residual, coverage:c.coverage, points:c.points});
   }catch(e){ problems.push('calibrations: '+e.message); }
   try{
     const list = pre => dbJson('/storage/v1/object/list/probe-inbox', {method:'POST', headers:{'Content-Type':'application/json'},
@@ -2510,7 +2513,9 @@ function serialOf(it, idSerial){
   return {serial:'', serialHow:'not recorded with this file'};
 }
 // does a file carry its GPS fix? (the logger app writes "GPS lat, lon ±acc m" into a run's upload note)
-function itemGps(it){ const g = GPS_RE.exec((it && it.notes) || ''); return g && okLL(+g[1], +g[2]) ? {lat:+g[1], lon:+g[2]} : null; }
+function itemGps(it){
+  if(it && it.lat != null && it.lon != null && okLL(+it.lat, +it.lon)) return {lat:+it.lat, lon:+it.lon};
+  const g = GPS_RE.exec((it && it.notes) || ''); return g && okLL(+g[1], +g[2]) ? {lat:+g[1], lon:+g[2]} : null; }
 function gpsCell(list){
   const n = list.filter(itemGps).length, first = list.map(itemGps).find(Boolean);
   if(!n) return '<span class="gno" title="No GPS coordinates recorded with '+(list.length===1?'this file':'these files')+'">No</span>';
@@ -2605,6 +2610,25 @@ function dbRender(){
       (list.length ? list.map(rowFn).join('') : `<tr class="none"><td colspan="${cols.length+2}" class="dbnone">${none}</td></tr>`)+'</tbody></table></div>';
   };
   const gItems = sortLib('garbage', dbItems.filter(i=>(i.src==='run'||i.src==='inbox') && isGarbage(i) && hit(i)));
+  const fItems = sortLib('fcal', dbItems.filter(i=>i.src==='fieldcal' && hit(i)));
+  const pct = v => v == null || !isFinite(+v) ? dash : (+v*100).toFixed(+v < 0.1 ? 2 : 0)+'%';
+  const fcalRow = it => {
+    const good = it.residual != null && it.coverage != null ? (+it.residual < 0.01 && +it.coverage >= 0.8 ? 'Good' : +it.residual < 0.02 && +it.coverage >= 0.5 ? 'Usable' : 'Poor') : '';
+    const stored = [it.content != null ? 'fit' : '', it.hasTumble ? 'raw tumble'+(it.records ? ' ('+(+it.records).toLocaleString()+')' : '') : ''].filter(Boolean).join(' + ') || (it.table ? dash : 'file in probe inbox');
+    return `<tr class="dbitem" data-k="${escH(it.key)}">
+      <td class="c-ftitle" title="${escH(it.filename||'')}"><a class="dslink" href="${escH(openHref('open', it.key))}">${escH(it.title)}</a></td>
+      <td class="c-serial">${serialCell([it])}</td>
+      <td class="c-proj">${escH([it.project, it.code].filter(Boolean).join(' · ')) || dash}</td>
+      <td class="c-gps">${gpsCell([it])}</td>
+      <td class="c-fu">${it.fieldUT != null && isFinite(+it.fieldUT) ? (+it.fieldUT).toFixed(1)+' µT' : dash}</td>
+      <td class="c-spr">${pct(it.residual)}${good ? ` <span class="tag ${good==='Good'?'acc':''}">${good}</span>` : ''}</td>
+      <td class="c-cov">${pct(it.coverage)}</td>
+      <td class="c-pts">${it.points ? (+it.points).toLocaleString() : dash}</td>
+      <td class="c-stored">${stored}</td>
+      <td class="c-when">${escH(it.stamp||fmtWhen(it.when))||dash}</td>
+      ${garbageOn ? '<td class="c-act"></td>' : ''}
+      <td class="c-go" aria-hidden="true"></td></tr>`;
+  };
   $('dbList').innerHTML =
     `<h2 class="libh">Bores<small>${bores.length}</small></h2>`+
     table('bores', [['name','Bore'],['proj','Job'],['serial','Device serial'],['gps','GPS'],['runs','Datasets'],['depth','Max depth'],['err','Errors'],['dur','Duration'],['samples','Samples'],['st','Status'],['when','Last recorded'],['size','Size']], bores, boreRow,
@@ -2615,11 +2639,14 @@ function dbRender(){
     (garbageOn ? `<details class="gbox" id="gBox"${gOpen?' open':''}><summary><span class="libh">Garbage<small>${gItems.length}</small></span>
         <span class="sub">hidden from the tables above, never deleted; move anything back at any time</span></summary>`+
       table('garbage', [['name','Bore'],['from','From'],['serial','Device serial'],['gps','GPS'],['depth','Max depth'],['samples','Samples'],['when','Recorded']], gItems, garbageRow,
-            q?'No garbage matches.':'Nothing is marked as garbage.')+'</details>' : '');
+            q?'No garbage matches.':'Nothing is marked as garbage.')+'</details>' : '')+
+    `<h2 class="libh">Field calibrations<small>${fItems.length}</small><span class="sub">tumbles recorded on site: the magnetometer’s hard and soft iron that day</span></h2>`+
+    table('fcal', [['ftitle','Calibration'],['serial','Device serial'],['proj','Job'],['gps','GPS'],['fu','Field'],['spr','Spread'],['cov','Coverage'],['pts','Points'],['stored','Stored'],['when','Calibrated']], fItems, fcalRow,
+          q?'No field calibration matches.':'None yet: the logger app sends them from the probe by itself.');
   if($('gBox')) $('gBox').ontoggle = () => { gOpen = $('gBox').open; };
   for(const b of $('dbList').querySelectorAll('th button')) b.onclick = () => {
     const t = b.dataset.t, k = b.dataset.sort, so = libSort[t];
-    libSort[t] = {k, dir: so.k===k ? -so.dir : (['when','size','runs','depth','err','dur','samples','gps'].includes(k) ? -1 : 1)}; dbRender(); };
+    libSort[t] = {k, dir: so.k===k ? -so.dir : (['when','size','runs','depth','err','dur','samples','gps','fu','cov','pts','stored'].includes(k) ? -1 : 1)}; dbRender(); };
   sumWant(bores.flatMap(b=>b.runs).concat(inbox, gItems));
   for(const tr of $('dbList').querySelectorAll('tr.dbitem')){
     const a = tr.querySelector('a.dslink'), k = tr.dataset.k, gb = tr.querySelector('.gbtn');
@@ -2797,7 +2824,7 @@ async function setGarbageMany(list, yes){
   renderDatasetList(); dbRender();
 }
 // the tables' order: newest first until a heading is clicked
-let libSort = {bores:{k:'when', dir:-1}, inbox:{k:'when', dir:-1}, garbage:{k:'when', dir:-1}};
+let libSort = {bores:{k:'when', dir:-1}, inbox:{k:'when', dir:-1}, garbage:{k:'when', dir:-1}, fcal:{k:'when', dir:-1}};
 let view = {kind:null, key:null};               // what the viewer shows: a bore (all its runs) or one file
 const SORT_KEY = {
   from: i => i.src || '',
@@ -2807,6 +2834,9 @@ const SORT_KEY = {
   st: i => i.runs ? i.runs.filter(r=>r.accepted).length : 0, runs: i => i.runs ? i.runs.length : 0,
   proj: i => String(i.runs ? [i.client,i.project].filter(Boolean).join(' ') : i.code||'').toLowerCase(),
   when: i => Date.parse(i.when) || 0, size: i => i.size || 0,
+  ftitle: i => String(i.title||'').toLowerCase(), fu: i => +i.fieldUT || -1, spr: i => i.residual != null ? +i.residual : Infinity,
+  cov: i => i.coverage != null ? +i.coverage : -1, pts: i => +i.points || +i.records || 0,
+  stored: i => (i.content != null ? 2 : 0) + (i.hasTumble ? 1 : 0),
   samples: i => i.runs ? boreFigures(i).n : ((getSummary(i)||{}).n || 0),
   depth: i => i.runs ? (boreFigures(i).depth ?? -1) : ((getSummary(i)||{}).depth ?? -1),
   err: i => i.runs ? boreFigures(i).err : ((getSummary(i)||{}).err || 0), dur: i => i.runs ? boreFigures(i).dur : ((getSummary(i)||{}).dur || 0) };
